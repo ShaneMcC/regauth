@@ -283,3 +283,23 @@ func TestStaticAssetsCacheable(t *testing.T) {
 		}
 	}
 }
+
+func TestSafeNext(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                 "/",
+		"/teams":           "/teams",
+		"/r/pub/app?tag=1": "/r/pub/app?tag=1",
+		"//evil.com":       "/",
+		"/\\evil.com":      "/",
+		"/\t/evil.com":     "/",
+		"/\n/evil.com":     "/",
+		"/\r/evil.com":     "/",
+		"/a\\..\\evil.com": "/",
+		"https://evil.com": "/",
+		"evil.com":         "/",
+	} {
+		if got := safeNext(in); got != want {
+			t.Errorf("safeNext(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
