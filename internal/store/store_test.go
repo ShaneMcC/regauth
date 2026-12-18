@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -321,5 +323,94 @@ func TestSessions(t *testing.T) {
 	}
 	if _, err := s.SessionUser(ctx, "dead"); err != ErrNotFound {
 		t.Fatalf("expired session: %v", err)
+	}
+}
+
+func TestDeliveriesOrderedByTimeAndPaged(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	team := &Team{Name: "t"}
+	if err := s.CreateTeam(ctx, team); err != nil {
+		t.Fatal(err)
+	}
+	ns := &Namespace{Name: "n", TeamID: team.ID, Visibility: VisibilityPrivate}
+	if err := s.CreateNamespace(ctx, ns); err != nil {
+		t.Fatal(err)
+	}
+	h := &Webhook{NamespaceID: ns.ID, Name: "h", URL: "http://x", Method: "POST", ContentType: "application/json", MaxAttempts: 1}
+	if err := s.SaveWebhook(ctx, h); err != nil {
+		t.Fatal(err)
+	}
+	// Inserted out of chronological order, as an import is.
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, hours := range []int{5, 1, 4, 2, 3} {
+		body := `{"action":"push","target":{"repository":"n/app","tag":"v` + fmt.Sprint(hours) + `"}}`
+		if err := s.InsertHistoricalDelivery(ctx, &Delivery{WebhookID: h.ID, State: DeliverySuccess, CreatedAt: base.Add(time.Duration(hours) * time.Hour), RequestBody: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page1, err := s.ListDeliveries(ctx, DeliveryFilter{Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page2, _ := s.ListDeliveries(ctx, DeliveryFilter{Limit: 3, Before: page1[2].ID})
+	var tags []string
+	for _, d := range append(page1, page2...) {
+		tags = append(tags, d.Tag)
+		if d.Action != "push" || d.Repository != "n/app" {
+			t.Errorf("event not derived from body: %+v", d)
+		}
+	}
+	if got := strings.Join(tags, ","); got != "v5,v4,v3,v2,v1" {
+		t.Errorf("order = %s, want newest first across pages", got)
+	}
+}
+
+func TestRepositoryUpdatedIsLatestPush(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	team := &Team{Name: "t"}
+	_ = s.CreateTeam(ctx, team)
+	ns := &Namespace{Name: "n", TeamID: team.ID, Visibility: VisibilityPublic}
+	_ = s.CreateNamespace(ctx, ns)
+	old, _ := s.EnsureRepository(ctx, ns.ID, "n/old")
+	recent, _ := s.EnsureRepository(ctx, ns.ID, "n/recent")
+	pushed := time.Date(2024, 5, 1, 12, 0, 0, 0, time.UTC)
+	_ = s.UpsertTag(ctx, &Tag{RepositoryID: old.ID, Name: "latest", Digest: "sha256:a", PushedAt: pushed})
+	_ = s.UpsertTag(ctx, &Tag{RepositoryID: recent.ID, Name: "latest", Digest: "sha256:b", PushedAt: pushed.AddDate(1, 0, 0)})
+	got, err := s.GetRepository(ctx, "n/old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.UpdatedAt.Equal(pushed) {
+		t.Errorf("UpdatedAt = %v, want the tag's push time %v", got.UpdatedAt, pushed)
+	}
+	list, _ := s.RecentRepositories(ctx, []int64{ns.ID}, 10)
+	if len(list) != 2 || list[0].Name != "n/recent" {
+		t.Errorf("recent order wrong: %v", list)
+	}
+}
+
+func TestMigrateAddsColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A namespaces table from before "unlisted" existed.
+	if _, err := db.Exec(`CREATE TABLE namespaces (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, team_id INTEGER NOT NULL,
+		visibility TEXT NOT NULL DEFAULT 'private', global INTEGER NOT NULL DEFAULT 0, description TEXT NOT NULL DEFAULT '', created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var n int
+	_ = s.DB.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('namespaces') WHERE name = 'unlisted'`).Scan(&n)
+	if n != 1 {
+		t.Fatal("unlisted column not added")
 	}
 }

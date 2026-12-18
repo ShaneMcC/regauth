@@ -32,6 +32,7 @@ type Namespace struct {
 	Global      bool
 	Description string
 	CreatedAt   time.Time
+	Unlisted    bool
 	RepoCount   int
 }
 
@@ -51,14 +52,14 @@ func (n *Namespace) Slug() string {
 	return n.Name
 }
 
-const nsSelect = `SELECT n.id, n.name, n.team_id, t.name, n.visibility, n.global, n.description, n.created_at,
+const nsSelect = `SELECT n.id, n.name, n.team_id, t.name, n.visibility, n.global, n.description, n.created_at, n.unlisted,
 	(SELECT COUNT(*) FROM repositories r WHERE r.namespace_id = n.id)
 	FROM namespaces n JOIN teams t ON t.id = n.team_id`
 
 func scanNamespace(r interface{ Scan(...any) error }) (*Namespace, error) {
 	n := &Namespace{}
 	var vis string
-	err := r.Scan(&n.ID, &n.Name, &n.TeamID, &n.TeamName, &vis, &n.Global, &n.Description, &n.CreatedAt, &n.RepoCount)
+	err := r.Scan(&n.ID, &n.Name, &n.TeamID, &n.TeamName, &vis, &n.Global, &n.Description, &n.CreatedAt, &n.Unlisted, &n.RepoCount)
 	n.Visibility = Visibility(vis)
 	return n, notFound(err)
 }
@@ -129,8 +130,8 @@ func (s *Store) CreateNamespace(ctx context.Context, n *Namespace) error {
 	if n.CreatedAt.IsZero() {
 		n.CreatedAt = Now()
 	}
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO namespaces (name, team_id, visibility, global, description, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		n.Name, n.TeamID, string(n.Visibility), n.Global, n.Description, n.CreatedAt)
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO namespaces (name, team_id, visibility, global, description, created_at, unlisted) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		n.Name, n.TeamID, string(n.Visibility), n.Global, n.Description, n.CreatedAt, n.Unlisted)
 	if err != nil {
 		return err
 	}
@@ -139,7 +140,7 @@ func (s *Store) CreateNamespace(ctx context.Context, n *Namespace) error {
 }
 
 func (s *Store) UpdateNamespace(ctx context.Context, n *Namespace) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE namespaces SET team_id = ?, visibility = ?, description = ? WHERE id = ?`, n.TeamID, string(n.Visibility), n.Description, n.ID)
+	_, err := s.DB.ExecContext(ctx, `UPDATE namespaces SET team_id = ?, visibility = ?, description = ?, unlisted = ? WHERE id = ?`, n.TeamID, string(n.Visibility), n.Description, n.Unlisted, n.ID)
 	return err
 }
 
@@ -156,8 +157,11 @@ type Repository struct {
 	Name        string
 	Description string
 	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	TagCount    int
+	// UpdatedAt is the most recent tag push, falling back to the repository's
+	// own timestamp when it has no tags.
+	UpdatedAt time.Time
+	Unlisted  bool
+	TagCount  int
 }
 
 // ShortName is the repository name without its namespace prefix.
@@ -168,12 +172,16 @@ func (r *Repository) ShortName() string {
 	return r.Name
 }
 
-const repoSelect = `SELECT r.id, r.namespace_id, r.name, r.description, r.created_at, r.updated_at,
+const repoUpdated = `COALESCE((SELECT MAX(t.pushed_at) FROM tags t WHERE t.repository_id = r.id), r.updated_at)`
+
+const repoSelect = `SELECT r.id, r.namespace_id, r.name, r.description, r.created_at, ` + repoUpdated + `, r.unlisted,
 	(SELECT COUNT(*) FROM tags t WHERE t.repository_id = r.id) FROM repositories r`
 
 func scanRepo(r interface{ Scan(...any) error }) (*Repository, error) {
 	x := &Repository{}
-	err := r.Scan(&x.ID, &x.NamespaceID, &x.Name, &x.Description, &x.CreatedAt, &x.UpdatedAt, &x.TagCount)
+	var updated string
+	err := r.Scan(&x.ID, &x.NamespaceID, &x.Name, &x.Description, &x.CreatedAt, &updated, &x.Unlisted, &x.TagCount)
+	x.UpdatedAt = parseTime(updated)
 	return x, notFound(err)
 }
 
@@ -201,7 +209,7 @@ func (s *Store) RecentRepositories(ctx context.Context, namespaceIDs []int64, li
 		args = append(args, id)
 	}
 	args = append(args, limit)
-	return s.queryRepos(ctx, repoSelect+` WHERE r.namespace_id IN (`+ph[:len(ph)-1]+`) ORDER BY r.updated_at DESC LIMIT ?`, args...)
+	return s.queryRepos(ctx, repoSelect+` WHERE r.namespace_id IN (`+ph[:len(ph)-1]+`) ORDER BY `+repoUpdated+` DESC LIMIT ?`, args...)
 }
 
 func (s *Store) queryRepos(ctx context.Context, q string, args ...any) ([]*Repository, error) {
@@ -238,6 +246,11 @@ func (s *Store) TouchRepository(ctx context.Context, id int64, at time.Time) err
 
 func (s *Store) SetRepositoryDescription(ctx context.Context, id int64, desc string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE repositories SET description = ? WHERE id = ?`, desc, id)
+	return err
+}
+
+func (s *Store) SetRepositoryUnlisted(ctx context.Context, id int64, unlisted bool) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE repositories SET unlisted = ? WHERE id = ?`, unlisted, id)
 	return err
 }
 
@@ -322,10 +335,19 @@ func (s *Store) GetStats(ctx context.Context) (*Stats, error) {
 	}
 	var last sql.NullString
 	_ = s.DB.QueryRowContext(ctx, `SELECT MAX(received_at) FROM registry_events`).Scan(&last)
-	if last.Valid {
-		if t, err := time.Parse("2006-01-02 15:04:05.999999999-07:00", last.String); err == nil {
-			st.LastEvent = sql.NullTime{Time: t, Valid: true}
-		}
+	if t := parseTime(last.String); !t.IsZero() {
+		st.LastEvent = sql.NullTime{Time: t, Valid: true}
 	}
 	return st, nil
+}
+
+// parseTime parses a timestamp returned by an aggregate (which SQLite hands
+// back as text rather than a typed column).
+func parseTime(s string) time.Time {
+	for _, layout := range []string{"2006-01-02 15:04:05.999999999-07:00", "2006-01-02 15:04:05.999999999", time.RFC3339Nano} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
 }

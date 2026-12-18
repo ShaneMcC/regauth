@@ -35,7 +35,9 @@ CREATE TABLE IF NOT EXISTS namespaces (
 	visibility  TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'protected', 'public')),
 	global      INTEGER NOT NULL DEFAULT 0,
 	description TEXT NOT NULL DEFAULT '',
-	created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+	created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	-- Hidden from browsing for non-members; access is unaffected.
+	unlisted    INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS repositories (
@@ -45,7 +47,8 @@ CREATE TABLE IF NOT EXISTS repositories (
 	name         TEXT NOT NULL UNIQUE,
 	description  TEXT NOT NULL DEFAULT '',
 	created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-	updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+	updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	unlisted     INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS tags (

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 )
 
@@ -56,7 +57,25 @@ func scanDelivery(r interface{ Scan(...any) error }) (*Delivery, error) {
 		&d.RequestURL, &d.RequestMethod, &d.RequestHeaders, &d.RequestBody, &d.ResponseStatus, &d.ResponseHeaders, &d.ResponseBody, &d.Error,
 		&d.WebhookName, &d.Repository, &d.Tag, &d.Action)
 	d.State = DeliveryState(state)
+	if err == nil && d.Action == "" {
+		d.fillEventFromBody()
+	}
 	return d, notFound(err)
+}
+
+// fillEventFromBody describes deliveries with no linked event (imported from
+// Portus, or tests) from the registry event in their payload.
+func (d *Delivery) fillEventFromBody() {
+	var ev struct {
+		Action string `json:"action"`
+		Target struct {
+			Repository string `json:"repository"`
+			Tag        string `json:"tag"`
+		} `json:"target"`
+	}
+	if json.Unmarshal([]byte(d.RequestBody), &ev) == nil {
+		d.Action, d.Repository, d.Tag = ev.Action, ev.Target.Repository, ev.Target.Tag
+	}
 }
 
 // QueueDelivery creates a pending delivery.
@@ -156,13 +175,14 @@ func (s *Store) ListDeliveries(ctx context.Context, f DeliveryFilter) ([]*Delive
 		args = append(args, f.State)
 	}
 	if f.Before > 0 {
-		q += ` AND d.id < ?`
+		// Page by (created_at, id): ids aren't chronological for imported history.
+		q += ` AND (d.created_at, d.id) < (SELECT created_at, id FROM webhook_deliveries WHERE id = ?)`
 		args = append(args, f.Before)
 	}
 	if f.Limit <= 0 {
 		f.Limit = 50
 	}
-	q += ` ORDER BY d.id DESC LIMIT ?`
+	q += ` ORDER BY d.created_at DESC, d.id DESC LIMIT ?`
 	args = append(args, f.Limit)
 	rows, err := s.DB.QueryContext(ctx, q, args...)
 	if err != nil {
