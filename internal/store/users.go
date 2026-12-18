@@ -44,8 +44,32 @@ func (s *Store) GetUserByName(ctx context.Context, username string) (*User, erro
 	return scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE username = ? COLLATE NOCASE`, username))
 }
 
+// GetUserByEmail looks a user up by email, case-insensitively. Emails aren't
+// unique (users set their own), so more than one match is ErrAmbiguous.
 func (s *Store) GetUserByEmail(ctx context.Context, email string) (*User, error) {
-	return scanUser(s.DB.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE email = ? COLLATE NOCASE AND email != ''`, email))
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+userCols+` FROM users WHERE email = ? COLLATE NOCASE AND email != '' LIMIT 2`, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var found []*User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	switch len(found) {
+	case 0:
+		return nil, ErrNotFound
+	case 1:
+		return found[0], nil
+	}
+	return nil, ErrAmbiguous
 }
 
 func (s *Store) GetUserByOIDC(ctx context.Context, sub string) (*User, error) {

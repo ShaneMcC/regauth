@@ -188,7 +188,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		slog.Info("oidc login rejected", "sub", idt.Subject, "preferred_username", claimString(claims, "preferred_username"), "email", claimString(claims, "email"), "err", err)
 		w.WriteHeader(http.StatusForbidden)
 		s.render(w, r, "login", "Log in", map[string]any{"Next": parts[4],
-			"Error": err.Error() + " If you have an account, log in with your password and link " + s.Cfg.OIDC.Name + " from your profile."})
+			"Error": err.Error() + ". If you have an account, log in with your password and link " + s.Cfg.OIDC.Name + " from your profile."})
 		return
 	}
 	if err := s.startSession(w, r, u); err != nil {
@@ -243,13 +243,12 @@ func (s *Server) oidcUser(ctx context.Context, cfg config.OIDCConfig, sub string
 	u, err := s.Store.GetUserByOIDC(ctx, sub)
 	if errors.Is(err, store.ErrNotFound) {
 		u = nil
-		if cfg.LinkByUsername && username != "" {
-			if x, err := s.Store.GetUserByName(ctx, username); err == nil && !x.OIDCSubject.Valid {
-				u = x
-			}
-		}
-		if u == nil && cfg.LinkByEmail && email != "" && (emailVerified || !cfg.RequireVerifiedEmail) {
-			if x, err := s.Store.GetUserByEmail(ctx, email); err == nil && !x.OIDCSubject.Valid {
+		if cfg.LinkByEmail && email != "" && (emailVerified || !cfg.RequireVerifiedEmail) {
+			x, err := s.Store.GetUserByEmail(ctx, email)
+			switch {
+			case errors.Is(err, store.ErrAmbiguous):
+				return nil, errors.New("more than one account has this email address, so it can't be linked automatically")
+			case err == nil && !x.OIDCSubject.Valid:
 				u = x
 			}
 		}

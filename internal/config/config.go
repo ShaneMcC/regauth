@@ -71,11 +71,10 @@ type OIDCConfig struct {
 	Name         string
 	// AutoCreate creates users on first OIDC login if no match is found.
 	AutoCreate bool
-	// LinkByUsername links an OIDC login to an existing local user with the
-	// same username (preferred_username claim) if not already linked.
-	LinkByUsername bool
-	// LinkByEmail links an OIDC login to an existing local user with the same
-	// email address if not already linked.
+	// LinkByEmail links an OIDC login to the existing local user with the same
+	// email address, if exactly one has it and it isn't linked yet. There's
+	// deliberately no linking by username: whoever controls an IdP account
+	// with a matching preferred_username would take the local account over.
 	LinkByEmail bool
 	// RequireVerifiedEmail limits LinkByEmail to emails the provider marks as
 	// verified (email_verified).
@@ -110,8 +109,7 @@ func Load() (*Config, error) {
 			ClientSecret:         os.Getenv("REGAUTH_OIDC_CLIENT_SECRET"),
 			Name:                 env("REGAUTH_OIDC_NAME", "SSO"),
 			AutoCreate:           envBool("REGAUTH_OIDC_AUTO_CREATE", false),
-			LinkByUsername:       envBool("REGAUTH_OIDC_LINK_BY_USERNAME", true),
-			LinkByEmail:          envBool("REGAUTH_OIDC_LINK_BY_EMAIL", false),
+			LinkByEmail:          envBool("REGAUTH_OIDC_LINK_BY_EMAIL", true),
 			RequireVerifiedEmail: envBool("REGAUTH_OIDC_REQUIRE_VERIFIED_EMAIL", true),
 			AdminValue:           os.Getenv("REGAUTH_OIDC_ADMIN_VALUE"),
 			AdminClaim:           env("REGAUTH_OIDC_ADMIN_CLAIM", "entitlements"),

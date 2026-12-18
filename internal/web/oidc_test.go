@@ -42,3 +42,42 @@ func TestStartsWithUnreachableOIDCProvider(t *testing.T) {
 		t.Fatalf("SSO start with provider down: %d", w.Code)
 	}
 }
+
+func TestOIDCLinking(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	s := &Server{Store: f.st}
+	cfg := config.OIDCConfig{LinkByEmail: true, RequireVerifiedEmail: true}
+	claims := func(username, email string, verified bool) map[string]any {
+		return map[string]any{"preferred_username": username, "email": email, "email_verified": verified}
+	}
+
+	// A matching username alone links nothing.
+	if u, err := s.oidcUser(ctx, cfg, "sub-1", claims("Admin", "someone@example.com", true)); err == nil {
+		t.Fatalf("linked by username to %s", u.Username)
+	}
+	// An unverified email doesn't link unless verification isn't required.
+	if _, err := s.oidcUser(ctx, cfg, "sub-1", claims("x", "alice@example.com", false)); err == nil {
+		t.Fatal("linked by unverified email")
+	}
+	lax := cfg
+	lax.RequireVerifiedEmail = false
+	u, err := s.oidcUser(ctx, lax, "sub-1", claims("x", "ALICE@example.com", false))
+	if err != nil || u.ID != f.userID {
+		t.Fatalf("link by email: %v %v", u, err)
+	}
+	// Once linked, the subject logs in directly, and the account can't be
+	// claimed by another subject with the same email.
+	if u, err := s.oidcUser(ctx, cfg, "sub-1", claims("", "", false)); err != nil || u.ID != f.userID {
+		t.Fatalf("linked login: %v %v", u, err)
+	}
+	if _, err := s.oidcUser(ctx, cfg, "sub-2", claims("x", "alice@example.com", true)); err == nil {
+		t.Fatal("second subject linked to an already-linked account")
+	}
+	// Two accounts sharing an email: refuse rather than guess.
+	must(t, f.st.CreateUser(ctx, &store.User{Username: "bob", Email: "shared@example.com", Enabled: true}))
+	must(t, f.st.CreateUser(ctx, &store.User{Username: "carol", Email: "shared@example.com", Enabled: true}))
+	if u, err := s.oidcUser(ctx, cfg, "sub-3", claims("bob", "shared@example.com", true)); err == nil {
+		t.Fatalf("ambiguous email linked to %s", u.Username)
+	}
+}

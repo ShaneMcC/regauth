@@ -32,7 +32,8 @@ and delivers webhooks.
 - **App tokens** for `docker login`. Portus app tokens and passwords
   migrate unchanged, since both are bcrypt.
 - **OIDC login** (e.g. authentik). Users can link their identity from
-  their profile, or it can be linked automatically by username or email.
+  their profile, or it can be linked automatically by email (never by
+  username, which anyone with a matching IdP account could claim).
   It can also create accounts on first login, and grant admin from an
   entitlement or group claim. Docker still logs in with a password or app
   token.
@@ -197,8 +198,7 @@ REGISTRY_NOTIFICATIONS_ENDPOINTS: [{name: regauth, url: http://regauth:8080/v2/w
 | `REGAUTH_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | unset | Enables OIDC. Redirect URI is `$BASE_URL/auth/oidc/callback`. |
 | `REGAUTH_OIDC_NAME` | `SSO` | Login button label |
 | `REGAUTH_OIDC_SCOPES` | `openid profile email` | |
-| `REGAUTH_OIDC_LINK_BY_USERNAME` | `true` | Link to an existing user with the same `preferred_username` |
-| `REGAUTH_OIDC_LINK_BY_EMAIL` | `false` | Link to an existing user with the same email |
+| `REGAUTH_OIDC_LINK_BY_EMAIL` | `true` | Link to the existing, not yet linked user with the same email. If more than one user has it, nothing is linked. |
 | `REGAUTH_OIDC_REQUIRE_VERIFIED_EMAIL` | `true` | Only link by email when the provider says it's verified (`email_verified`) |
 | `REGAUTH_OIDC_AUTO_CREATE` | `false` | Create unknown users on first login |
 | `REGAUTH_OIDC_ADMIN_VALUE` | unset | Grant admin when the admin claim contains this value, revoke it otherwise (checked at each login) |

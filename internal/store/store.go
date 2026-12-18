@@ -19,6 +19,10 @@ var schema string
 
 var ErrNotFound = errors.New("not found")
 
+// ErrAmbiguous is returned when a lookup that must be unique matches more
+// than one row.
+var ErrAmbiguous = errors.New("more than one match")
+
 type Store struct {
 	DB *sql.DB
 }
