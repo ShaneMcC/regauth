@@ -26,6 +26,7 @@ type pageData struct {
 	D       any
 	Path    string
 	Version string
+	Static  string // versioned base URL for static assets
 }
 
 type pageCfg struct {
@@ -103,6 +104,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title stri
 		D:       data,
 		Path:    r.URL.Path,
 		Version: s.Version,
+		Static:  "/static/" + staticVersion(),
 	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout.html", pd); err != nil {

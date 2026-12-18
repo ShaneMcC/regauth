@@ -263,3 +263,20 @@ func TestFormsRoundTrip(t *testing.T) {
 		t.Errorf("settings: %d", st)
 	}
 }
+
+func TestStaticAssetsCacheable(t *testing.T) {
+	f := newFixture(t)
+	base := "/static/" + staticVersion()
+	if _, home := get(t, f.client(t, ""), f.srv.URL+"/"); !strings.Contains(home, base+"/style.css") {
+		t.Fatalf("home page doesn't link %s/style.css", base)
+	}
+	for _, p := range []string{base + "/style.css", base + "/fonts/inter.woff2", "/static/app.js"} {
+		resp, err := http.Get(f.srv.URL + p)
+		must(t, err)
+		resp.Body.Close()
+		immutable := strings.Contains(resp.Header.Get("Cache-Control"), "immutable")
+		if resp.StatusCode != 200 || immutable != strings.HasPrefix(p, base) {
+			t.Errorf("%s: %d, Cache-Control %q", p, resp.StatusCode, resp.Header.Get("Cache-Control"))
+		}
+	}
+}

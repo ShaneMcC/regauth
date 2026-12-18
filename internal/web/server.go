@@ -85,8 +85,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		fmt.Fprintln(w, "ok")
 	})
-	static, _ := fs.Sub(staticFS, "static")
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	mux.Handle("GET /static/", staticHandler())
 
 	// UI.
 	mux.HandleFunc("GET /{$}", s.handleHome)
@@ -174,6 +173,46 @@ func (s *Server) oidcProvider(ctx context.Context) (*oidcProvider, error) {
 	}
 	s.oidc = p
 	return p, nil
+}
+
+// staticFiles is the embedded static directory, and staticVersion a hash of
+// its contents. Embedded files have no modtime, so FileServer can't send
+// validators and browsers would refetch CSS and fonts on every page (and
+// visibly swap fonts). Pages link to /static/<version>/... instead, which
+// can be cached forever since any change to the files changes the URL.
+var (
+	staticFiles, _ = fs.Sub(staticFS, "static")
+	staticVersion  = sync.OnceValue(func() string {
+		h := sha256.New()
+		_ = fs.WalkDir(staticFiles, ".", func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			b, err := fs.ReadFile(staticFiles, path)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(h, "%s\x00%d\x00", path, len(b))
+			h.Write(b)
+			return nil
+		})
+		return hex.EncodeToString(h.Sum(nil))[:12]
+	})
+)
+
+func staticHandler() http.Handler {
+	files := http.FileServerFS(staticFiles)
+	versioned := http.StripPrefix("/static/"+staticVersion()+"/", files)
+	plain := http.StripPrefix("/static/", files)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/static/"+staticVersion()+"/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			versioned.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		plain.ServeHTTP(w, r)
+	})
 }
 
 func securityHeaders(next http.Handler) http.Handler {
