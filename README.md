@@ -84,7 +84,7 @@ State lives in `./data/` (gitignored). Tests run with `go test ./...`.
 
 ## Images
 
-`ghcr.io/shanemcc/regauth`, for linux/amd64 and linux/arm64:
+`ghcr.io/shanemcc/regauth`, for linux/amd64:
 
 | Tag | Built from |
 |---|---|

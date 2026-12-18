@@ -73,7 +73,7 @@ jobs:
           push: ${{ inputs.push }}
           context: .
           target: app
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           tags: ${{ steps.tags.outputs.TAGS }}
           cache-from: type=gha,scope=regauth
           cache-to: type=gha,mode=max,scope=regauth
