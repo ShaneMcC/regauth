@@ -1,5 +1,10 @@
 # regauth
 
+> [!CAUTION]
+> This code was written entirely by an LLM (Claude) and hasn't been reviewed by a human. It runs my
+> own registry instance and works for how I use it, but I offer no guarantees beyond that. It is
+> provided as-is, without warranty of any kind (see [LICENSE](LICENSE)).
+
 An auth server and web UI for a self-hosted Docker registry, built to
 replace [Portus](http://port.us.org/). It sits beside a stock `registry:2`
 (or `registry:3`), issues its bearer tokens, receives its notifications and
@@ -272,3 +277,9 @@ internal/portus     Portus migration
 
 Images are published to `ghcr.io/shanemcc/regauth`: `latest` and `vX.Y.Z`
 from release tags, and `dev-latest` from `master`.
+
+## Licence
+
+[MIT No Attribution](LICENSE). The licences of the Go modules compiled
+into regauth are in `/notices/CREDITS` in the image. The bundled fonts are
+under the [SIL Open Font License](internal/web/static/fonts/OFL.txt).
