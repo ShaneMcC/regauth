@@ -1,10 +1,10 @@
-# Production-shaped reference: a registry with regauth as its auth server.
+# A registry with regauth as its auth server. See the README for the steps.
+#   mkdir -p data/regauth && sudo chown 10001 data/regauth
 #   docker compose up -d
-# Dev (live reload): docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 #
-# Put a TLS reverse proxy in front for real use; see "Deploying" in the README.
-# REGISTRY_HOST must be the hostname clients push to, and REGAUTH_URL where
-# clients (and browsers) reach regauth.
+# For production, put a TLS reverse proxy in front (see "Production" in the
+# README) and set REGISTRY_HOST to the hostname clients push to, REGAUTH_URL
+# to where clients and browsers reach regauth, and REGAUTH_NOTIFY_SECRET.
 
 services:
   regauth:
@@ -17,6 +17,9 @@ services:
       # Shared with the registry below. Set it (e.g. openssl rand -hex 32):
       # without it anyone who can reach regauth can fake push events.
       REGAUTH_NOTIFY_SECRET: ${REGAUTH_NOTIFY_SECRET:-}
+      # Behind a reverse proxy, set this to the proxy's address or network so
+      # rate limiting sees real client IPs rather than the proxy's.
+      # REGAUTH_TRUSTED_PROXIES: 172.16.0.0/12
     volumes:
       # Holds the SQLite DB and the token signing key/cert (generated on first
       # start). Must be writable by uid 10001.
