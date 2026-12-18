@@ -45,7 +45,7 @@ type Config struct {
 	DeliveryWorkers   int
 	DeliveryRetention time.Duration
 
-	// TrustedProxies may set X-Forwarded-For.
+	// TrustedProxies may set X-Forwarded-For. None by default.
 	TrustedProxies []netip.Prefix
 	Limits         AuthLimits
 
@@ -133,7 +133,7 @@ func Load() (*Config, error) {
 	}
 
 	var err error
-	if c.TrustedProxies, err = parsePrefixes(env("REGAUTH_TRUSTED_PROXIES", "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7")); err != nil {
+	if c.TrustedProxies, err = parsePrefixes(os.Getenv("REGAUTH_TRUSTED_PROXIES")); err != nil {
 		return nil, fmt.Errorf("REGAUTH_TRUSTED_PROXIES: %w", err)
 	}
 	if c.Limits.Allowlist, err = parsePrefixes(os.Getenv("REGAUTH_AUTH_ALLOWLIST")); err != nil {

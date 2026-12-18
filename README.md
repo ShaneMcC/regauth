@@ -132,7 +132,9 @@ registry.example.com {
 
 regauth needs to know the real client IP for rate limiting, so the proxy must
 set `X-Forwarded-For` (Caddy does by default), and its address must be in
-`REGAUTH_TRUSTED_PROXIES` (the default covers loopback and private ranges).
+`REGAUTH_TRUSTED_PROXIES`. Nothing is trusted by default, so set it, e.g. to
+`172.16.0.0/12` for a proxy on a default docker network. Only list addresses
+that are proxies: anything listed can claim to be any client.
 
 On first start, regauth generates `token.key`/`token.crt` in its data
 directory if they don't exist. Give the certificate to the registry as
@@ -183,7 +185,7 @@ REGISTRY_NOTIFICATIONS_ENDPOINTS: [{name: regauth, url: http://regauth:8080/v2/w
 | `REGAUTH_NOTIFY_SECRET` | unset | Bearer token the registry must send with notifications. Set it. |
 | `REGAUTH_DELIVERY_WORKERS` | `4` | |
 | `REGAUTH_DELIVERY_RETENTION` | `4320h` (180d) | Finished deliveries older than this are purged |
-| `REGAUTH_TRUSTED_PROXIES` | loopback + private ranges | CIDRs allowed to set `X-Forwarded-For` |
+| `REGAUTH_TRUSTED_PROXIES` | none | CIDRs allowed to set `X-Forwarded-For` (your reverse proxy) |
 | `REGAUTH_AUTH_MAX_FAILURES` | `10` | Failed logins from one IP (IPv6: one /64) before it's locked out. `0` disables lockout. |
 | `REGAUTH_AUTH_FAILURE_WINDOW` | `15m` | Window those failures are counted over |
 | `REGAUTH_AUTH_LOCKOUT` | `15m` | First lockout. Each repeat within a day doubles it. |
