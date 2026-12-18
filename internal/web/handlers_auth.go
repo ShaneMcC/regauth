@@ -106,8 +106,16 @@ func newOIDC(ctx context.Context, cfg *config.Config) (*oidcProvider, error) {
 const oidcStateCookie = "regauth_oidc"
 
 func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
-	if s.oidc == nil {
+	if !s.Cfg.OIDC.Enabled() {
 		s.notFound(w, r)
+		return
+	}
+	p, err := s.oidcProvider(r.Context())
+	if err != nil {
+		slog.Warn("OIDC provider unavailable", "err", err)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		s.render(w, r, "login", "Log in", map[string]any{"Next": r.URL.Query().Get("next"),
+			"Error": s.Cfg.OIDC.Name + " is unavailable right now; log in with your password instead."})
 		return
 	}
 	state, nonce, verifier := randomToken(), randomToken(), oauth2.GenerateVerifier()
@@ -116,11 +124,12 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 		Name: oidcStateCookie, Value: strings.Join([]string{state, nonce, verifier, next}, "|"), Path: "/auth/oidc",
 		MaxAge: 600, HttpOnly: true, Secure: s.Cfg.SecureCookies(), SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, s.oidc.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
+	http.Redirect(w, r, p.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 }
 
 func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
-	if s.oidc == nil {
+	p, err := s.oidcProvider(r.Context())
+	if err != nil {
 		s.notFound(w, r)
 		return
 	}
@@ -140,13 +149,13 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	tok, err := s.oidc.oauth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(parts[2]))
+	tok, err := p.oauth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(parts[2]))
 	if err != nil {
 		s.badRequest(w, r, "Login failed: "+err.Error())
 		return
 	}
 	rawID, _ := tok.Extra("id_token").(string)
-	idt, err := s.oidc.verifier.Verify(ctx, rawID)
+	idt, err := p.verifier.Verify(ctx, rawID)
 	if err != nil || idt.Nonce != parts[1] {
 		s.badRequest(w, r, "Login failed: invalid ID token.")
 		return
@@ -156,7 +165,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	u, err := s.oidcUser(ctx, idt.Subject, claims)
+	u, err := s.oidcUser(ctx, p.cfg, idt.Subject, claims)
 	if err != nil {
 		slog.Info("oidc login rejected", "sub", idt.Subject, "err", err)
 		w.WriteHeader(http.StatusForbidden)
@@ -176,8 +185,7 @@ func claimString(c map[string]any, k string) string {
 }
 
 // oidcUser finds (or links, or creates) the local user for an OIDC login.
-func (s *Server) oidcUser(ctx context.Context, sub string, claims map[string]any) (*store.User, error) {
-	cfg := s.oidc.cfg
+func (s *Server) oidcUser(ctx context.Context, cfg config.OIDCConfig, sub string, claims map[string]any) (*store.User, error) {
 	username := claimString(claims, "preferred_username")
 	email := claimString(claims, "email")
 	emailVerified, _ := claims["email_verified"].(bool)

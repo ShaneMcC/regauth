@@ -87,7 +87,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title stri
 		Flash: s.popFlash(w, r),
 		Cfg: pageCfg{
 			RegistryHost: s.Cfg.RegistryHost,
-			OIDCEnabled:  s.oidc != nil,
+			OIDCEnabled:  s.Cfg.OIDC.Enabled(),
 			OIDCName:     s.Cfg.OIDC.Name,
 		},
 		D:       data,

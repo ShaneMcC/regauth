@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ShaneMcC/regauth/internal/auth"
@@ -51,8 +52,10 @@ type Server struct {
 	Syncer     *registry.Syncer
 	Version    string
 
-	oidc  *oidcProvider
-	pages map[string]*template.Template
+	oidcMu      sync.Mutex
+	oidc        *oidcProvider
+	oidcLastTry time.Time
+	pages       map[string]*template.Template
 }
 
 func (s *Server) Init(ctx context.Context) error {
@@ -60,11 +63,11 @@ func (s *Server) Init(ctx context.Context) error {
 		return err
 	}
 	if s.Cfg.OIDC.Enabled() {
-		p, err := newOIDC(ctx, s.Cfg)
-		if err != nil {
-			return fmt.Errorf("oidc: %w", err)
+		// Not fatal: an unreachable identity provider mustn't stop docker
+		// logins. Discovery is retried when someone next tries to use SSO.
+		if _, err := s.oidcProvider(ctx); err != nil {
+			slog.Warn("OIDC provider unavailable; will retry on demand", "issuer", s.Cfg.OIDC.Issuer, "err", err)
 		}
-		s.oidc = p
 	}
 	return nil
 }
@@ -145,6 +148,28 @@ func (s *Server) Handler() http.Handler {
 	h = http.NewCrossOriginProtection().Handler(h)
 	h = securityHeaders(h)
 	return h
+}
+
+// oidcProvider returns the OIDC provider, running discovery if it hasn't
+// succeeded yet (at most every 10 seconds).
+func (s *Server) oidcProvider(ctx context.Context) (*oidcProvider, error) {
+	s.oidcMu.Lock()
+	defer s.oidcMu.Unlock()
+	if s.oidc != nil {
+		return s.oidc, nil
+	}
+	if time.Since(s.oidcLastTry) < 10*time.Second {
+		return nil, errors.New("identity provider unavailable")
+	}
+	s.oidcLastTry = time.Now()
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	p, err := newOIDC(ctx, s.Cfg)
+	if err != nil {
+		return nil, err
+	}
+	s.oidc = p
+	return p, nil
 }
 
 func securityHeaders(next http.Handler) http.Handler {
