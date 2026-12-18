@@ -73,6 +73,27 @@
     }, 5000);
   })();
 
+  // Keep "5m ago" style times current on pages left open. Mirrors ago()
+  // in render.go.
+  function rel(t) {
+    var d = (Date.now() - t) / 1000, future = d < 0, s;
+    d = Math.abs(d);
+    if (d < 60) s = Math.floor(d) + "s";
+    else if (d < 3600) s = Math.floor(d / 60) + "m";
+    else if (d < 48 * 3600) s = Math.floor(d / 3600) + "h";
+    else if (d < 60 * 86400) s = Math.floor(d / 86400) + "d";
+    else if (d < 730 * 86400) s = Math.floor(d / 86400 / 30) + "mo";
+    else s = Math.floor(d / 86400 / 365) + "y";
+    return future ? "in " + s : s + " ago";
+  }
+  setInterval(function () {
+    if (document.hidden) return;
+    document.querySelectorAll("time[data-rel]").forEach(function (el) {
+      var t = Date.parse(el.getAttribute("datetime"));
+      if (!isNaN(t)) el.textContent = rel(t);
+    });
+  }, 15000);
+
   var isMac = /Mac|iPhone|iPad/.test(navigator.platform);
   if (isMac) {
     document.querySelectorAll("[data-modkey]").forEach(function (k) { k.textContent = "⌘K"; });

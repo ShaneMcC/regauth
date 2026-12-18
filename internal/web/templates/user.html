@@ -5,7 +5,7 @@
 <div class="pagehead">
   <div>
     <h1><img class="avatar big" src="{{gravatar $u.Email}}" alt=""> {{$u.Username}}</h1>
-    <div class="meta">created {{ago $u.CreatedAt}}{{if $u.LastLoginAt.Valid}} · last web login {{ago (nulltime $u.LastLoginAt)}}{{end}}</div>
+    <div class="meta"><span>created {{ago $u.CreatedAt}}</span>{{if $u.LastLoginAt.Valid}}<span>·</span><span>last web login {{ago (nulltime $u.LastLoginAt)}}</span>{{end}}</div>
   </div>
 </div>
 {{with .D.Error}}<div class="error">{{.}}</div>{{end}}

@@ -38,7 +38,7 @@ type pageCfg struct {
 
 func (s *Server) parseTemplates() error {
 	funcs := template.FuncMap{
-		"ago":        ago,
+		"ago":        agoHTML,
 		"time":       func(t time.Time) string { return t.Local().Format("2006-01-02 15:04:05 MST") },
 		"bytes":      humanBytes,
 		"short":      shortDigest,
@@ -114,6 +114,14 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title stri
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = buf.WriteTo(w)
+}
+
+// agoHTML is ago for templates: a <time> that app.js keeps up to date.
+func agoHTML(t time.Time) template.HTML {
+	if t.IsZero() {
+		return "never"
+	}
+	return template.HTML(fmt.Sprintf(`<time datetime="%s" data-rel>%s</time>`, t.UTC().Format(time.RFC3339), ago(t)))
 }
 
 func ago(t time.Time) string {
