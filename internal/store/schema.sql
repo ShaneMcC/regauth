@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS namespaces (
 CREATE TABLE IF NOT EXISTS repositories (
 	id           INTEGER PRIMARY KEY,
 	namespace_id INTEGER NOT NULL REFERENCES namespaces(id) ON DELETE CASCADE,
-	-- Full repository path as the registry knows it, e.g. "public/fwcontrol".
+	-- Full repository path as the registry knows it, e.g. "library/app".
 	name         TEXT NOT NULL UNIQUE,
 	description  TEXT NOT NULL DEFAULT '',
 	created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
