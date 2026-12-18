@@ -10,16 +10,34 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/ShaneMcC/regauth/internal/auth"
+	"github.com/ShaneMcC/regauth/internal/store"
 )
 
 const internalSubject = "regauth"
 
 var ErrNotFound = errors.New("not found in registry")
+
+// ErrBadReference is returned for a repository name, tag or digest that the
+// registry couldn't accept, before it's put in a request path.
+var ErrBadReference = errors.New("invalid repository, tag or digest")
+
+// refRE matches a tag or a digest, per the distribution reference grammar.
+var refRE = regexp.MustCompile(`^(?:\w[\w.-]{0,127}|[A-Za-z][A-Za-z0-9]*(?:[-_+.][A-Za-z][A-Za-z0-9]*)*:[0-9a-fA-F]{32,})$`)
+
+// refPath returns /v2/<repo>/<kind>/<ref>, refusing anything that could
+// change the path's shape.
+func refPath(repo, kind, ref string) (string, error) {
+	if !store.ValidRepoName(repo) || !refRE.MatchString(ref) {
+		return "", ErrBadReference
+	}
+	return "/v2/" + repo + "/" + kind + "/" + ref, nil
+}
 
 var acceptManifests = strings.Join([]string{
 	"application/vnd.oci.image.index.v1+json",
@@ -143,7 +161,11 @@ type ManifestHead struct {
 }
 
 func (c *Client) HeadManifest(ctx context.Context, repo, ref string) (*ManifestHead, error) {
-	resp, err := c.do(ctx, http.MethodHead, "/v2/"+repo+"/manifests/"+ref, repoAccess(repo, "pull"), acceptManifests)
+	path, err := refPath(repo, "manifests", ref)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.do(ctx, http.MethodHead, path, repoAccess(repo, "pull"), acceptManifests)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +181,11 @@ func (c *Client) HeadManifest(ctx context.Context, repo, ref string) (*ManifestH
 // DeleteManifest deletes a manifest by digest (which untags every tag that
 // points at it).
 func (c *Client) DeleteManifest(ctx context.Context, repo, digest string) error {
-	resp, err := c.do(ctx, http.MethodDelete, "/v2/"+repo+"/manifests/"+digest, repoAccess(repo, "pull", "delete"), "")
+	path, err := refPath(repo, "manifests", digest)
+	if err != nil {
+		return err
+	}
+	resp, err := c.do(ctx, http.MethodDelete, path, repoAccess(repo, "pull", "delete"), "")
 	if err != nil {
 		return err
 	}
@@ -215,7 +241,11 @@ func (c *Client) Inspect(ctx context.Context, repo, ref string) (*Image, error) 
 }
 
 func (c *Client) inspect(ctx context.Context, repo, ref string, recurse bool) (*Image, error) {
-	resp, err := c.do(ctx, http.MethodGet, "/v2/"+repo+"/manifests/"+ref, repoAccess(repo, "pull"), acceptManifests)
+	path, err := refPath(repo, "manifests", ref)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.do(ctx, http.MethodGet, path, repoAccess(repo, "pull"), acceptManifests)
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +314,11 @@ type imageConfig struct {
 }
 
 func (c *Client) config(ctx context.Context, repo, digest string) (*imageConfig, error) {
-	resp, err := c.do(ctx, http.MethodGet, "/v2/"+repo+"/blobs/"+digest, repoAccess(repo, "pull"), "")
+	path, err := refPath(repo, "blobs", digest)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.do(ctx, http.MethodGet, path, repoAccess(repo, "pull"), "")
 	if err != nil {
 		return nil, err
 	}

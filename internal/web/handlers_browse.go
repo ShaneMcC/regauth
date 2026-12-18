@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -17,8 +16,6 @@ import (
 	"github.com/ShaneMcC/regauth/internal/registry"
 	"github.com/ShaneMcC/regauth/internal/store"
 )
-
-var namespaceRE = regexp.MustCompile(`^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$`)
 
 func (s *Server) namespaceBySlug(ctx context.Context, slug string) (*store.Namespace, error) {
 	if slug == "_" {
@@ -346,7 +343,7 @@ func (s *Server) handleNamespaceCreate(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, "namespace_new", "New namespace", map[string]any{"Teams": s.assignableTeams(r), "Error": msg, "Form": r.Form})
 	}
 	switch {
-	case !namespaceRE.MatchString(name) || len(name) > 255:
+	case !store.ValidNamespaceName(name):
 		fail("Namespace names must be lowercase letters, digits and separators (., _, -).")
 		return
 	case !store.ValidVisibility(vis):

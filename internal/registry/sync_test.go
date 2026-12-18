@@ -188,3 +188,20 @@ func TestCheckUnreachable(t *testing.T) {
 		t.Fatal("unreachable shouldn't block writes")
 	}
 }
+
+func TestRefPath(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("ab", 32)
+	for _, ok := range [][2]string{{"pub/app", "latest"}, {"pub/app", "v1.2_3-rc"}, {"app", digest}, {"a/b/c", "x"}} {
+		if p, err := refPath(ok[0], "manifests", ok[1]); err != nil || p != "/v2/"+ok[0]+"/manifests/"+ok[1] {
+			t.Errorf("refPath(%q, %q) = %q, %v", ok[0], ok[1], p, err)
+		}
+	}
+	for _, bad := range [][2]string{
+		{"pub/app", "../../priv/app/manifests/latest"}, {"pub/app", "x/y"}, {"pub/app", "x?y"}, {"pub/app", ".hidden"},
+		{"pub/app", "sha256:abc"}, {"pub/../priv/app", "latest"}, {"Pub/app", "latest"}, {"pub/app", ""},
+	} {
+		if _, err := refPath(bad[0], "manifests", bad[1]); err == nil {
+			t.Errorf("refPath(%q, %q) allowed", bad[0], bad[1])
+		}
+	}
+}

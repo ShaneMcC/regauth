@@ -162,6 +162,11 @@ func (h *TokenHandler) Authorize(ctx context.Context, user *store.User, requeste
 				granted = []string{"*"}
 			}
 		case req.Type == "repository" || strings.HasPrefix(req.Type, "repository("):
+			// The registry would never match a malformed name, but don't
+			// sign one either.
+			if !store.ValidRepoName(req.Name) {
+				continue
+			}
 			ns, err := h.Store.NamespaceForRepo(ctx, req.Name)
 			if errors.Is(err, store.ErrNotFound) {
 				continue

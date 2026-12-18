@@ -224,6 +224,8 @@ func TestAuthorize(t *testing.T) {
 			[]string{"repository:priv/app:pull", "repository:priv/app:push", "repository:priv/app:pull"},
 			[]ResourceActions{ra("repository", "priv/app", "pull", "push")}},
 		{"unknown namespace dropped", f.admin, []string{"repository:nope/app:pull,push"}, nil},
+		{"malformed names dropped", f.admin, []string{"repository:pub/../priv/app:pull", "repository:Priv/app:pull",
+			"repository:priv//app:pull", "repository:priv/app/:pull"}, nil},
 		{"private global namespace denied to outsider", f.outs, []string{"repository:app:pull,push"}, nil},
 		{"global namespace viewer pull only", f.viewer,
 			[]string{"repository:app:pull,push"}, []ResourceActions{ra("repository", "app", "pull")}},

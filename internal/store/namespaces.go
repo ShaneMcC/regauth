@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -14,6 +15,27 @@ const (
 	VisibilityProtected Visibility = "protected"
 	VisibilityPublic    Visibility = "public"
 )
+
+// pathComponent is one "/"-separated component of a repository name, as the
+// distribution reference grammar defines it.
+const pathComponent = `[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*`
+
+var (
+	namespaceNameRE = regexp.MustCompile(`^` + pathComponent + `$`)
+	repoNameRE      = regexp.MustCompile(`^` + pathComponent + `(?:/` + pathComponent + `)*$`)
+)
+
+// ValidNamespaceName reports whether s can be a namespace (a single path
+// component).
+func ValidNamespaceName(s string) bool {
+	return len(s) <= 255 && namespaceNameRE.MatchString(s)
+}
+
+// ValidRepoName reports whether s is a repository name the registry would
+// accept.
+func ValidRepoName(s string) bool {
+	return len(s) <= 255 && repoNameRE.MatchString(s)
+}
 
 func ValidVisibility(v string) bool {
 	switch Visibility(v) {
