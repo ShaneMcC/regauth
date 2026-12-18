@@ -9,8 +9,9 @@ import (
 // Policy decides what a user may do. It mirrors Portus' NamespacePolicy with
 // push policy "allow-teams" and delete enabled for owners only:
 //
-//   - pull:   public namespaces for everyone; protected namespaces and the
-//     global namespace for any logged-in user; otherwise team members.
+//   - pull:   public namespaces for everyone; protected namespaces for any
+//     logged-in user; otherwise team members. Unlike Portus, the global
+//     namespace follows its visibility like any other.
 //   - push:   team owners and contributors.
 //   - delete: team owners.
 //   - manage (webhooks, visibility, description): team owners.
@@ -33,7 +34,7 @@ func (p *Policy) Namespace(ctx context.Context, u *store.User, ns *store.Namespa
 	if u == nil || !u.Enabled {
 		return a, nil
 	}
-	if ns.Visibility == store.VisibilityProtected || ns.Global {
+	if ns.Visibility == store.VisibilityProtected {
 		a.Pull = true
 	}
 	if u.Admin {

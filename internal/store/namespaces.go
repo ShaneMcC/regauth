@@ -102,7 +102,7 @@ func (s *Store) ListNamespaces(ctx context.Context, f NamespaceFilter) ([]*Names
 		q += ` AND n.visibility = 'public'`
 	case f.User.Admin:
 	default:
-		q += ` AND (n.visibility IN ('public', 'protected') OR n.global = 1 OR n.team_id IN (SELECT team_id FROM team_members WHERE user_id = ?))`
+		q += ` AND (n.visibility IN ('public', 'protected') OR n.team_id IN (SELECT team_id FROM team_members WHERE user_id = ?))`
 		args = append(args, f.User.ID)
 	}
 	if f.TeamID > 0 {

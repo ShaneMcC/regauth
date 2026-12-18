@@ -118,9 +118,10 @@ func TestPolicyNamespace(t *testing.T) {
 		{store.VisibilityPublic, false, map[string]exp{
 			"anon": pullOnly, "admin": all, "owner": all, "contributor": contrib, "viewer": pullOnly,
 			"outsider": pullOnly, "disabled": pullOnly, "disabledadm": pullOnly}},
+		// The global namespace is no different (Portus let any logged-in user pull).
 		{store.VisibilityPrivate, true, map[string]exp{
 			"anon": none, "admin": all, "owner": all, "contributor": contrib, "viewer": pullOnly,
-			"outsider": pullOnly, "disabled": none, "disabledadm": none}},
+			"outsider": none, "disabled": none, "disabledadm": none}},
 	}
 	for _, c := range cases {
 		ns := &store.Namespace{ID: 1, TeamID: team.ID, Visibility: c.vis, Global: c.global}
@@ -223,7 +224,8 @@ func TestAuthorize(t *testing.T) {
 			[]string{"repository:priv/app:pull", "repository:priv/app:push", "repository:priv/app:pull"},
 			[]ResourceActions{ra("repository", "priv/app", "pull", "push")}},
 		{"unknown namespace dropped", f.admin, []string{"repository:nope/app:pull,push"}, nil},
-		{"global namespace for single component (outsider pull only)", f.outs,
+		{"private global namespace denied to outsider", f.outs, []string{"repository:app:pull,push"}, nil},
+		{"global namespace viewer pull only", f.viewer,
 			[]string{"repository:app:pull,push"}, []ResourceActions{ra("repository", "app", "pull")}},
 		{"global namespace contributor push", f.contributor,
 			[]string{"repository:app:pull,push"}, []ResourceActions{ra("repository", "app", "pull", "push")}},

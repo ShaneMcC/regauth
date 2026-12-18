@@ -270,7 +270,7 @@ func TestListNamespacesVisibility(t *testing.T) {
 		}
 	}
 	check("anon", names(nil), "pub")
-	check("outsider", names(outsider), "pub", "prot", "(global)")
+	check("outsider", names(outsider), "pub", "prot")
 	check("member", names(member), "pub", "prot", "(global)", "priv-mine")
 	check("admin", names(admin), "pub", "prot", "(global)", "priv-mine", "priv-other")
 

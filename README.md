@@ -219,6 +219,9 @@ In a container, run them as `docker compose exec regauth regauth <command>`.
 ## Behaviour notes
 
 - Usernames are case-insensitive, as in Portus.
+- The global namespace (repositories with no `/`, e.g. `registry.example.com/foo`)
+  follows its visibility like any other. Portus let every logged-in user pull
+  from it whatever its visibility said; regauth doesn't.
 - Webhooks fire for manifest pushes, both tagged and untagged (the
   per-platform manifests of a multi-arch push have no tag), and for deletes,
   as in Portus. Set *tagged only* on a webhook to skip untagged pushes.
