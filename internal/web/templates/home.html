@@ -1,10 +1,8 @@
 {{define "content"}}
 <div class="pagehead">
   <h1>Explore</h1>
-  <form method="get" action="/" class="search" id="search">
-    <input type="search" name="q" value="{{.D.Query}}" placeholder="Filter repositories…">
-    <button>Search</button>
-  </form>
+  {{/* With JS the command palette replaces this, unless a filter is already active. */}}
+  {{if .D.Query}}{{template "searchForm" .D}}{{else}}<noscript>{{template "searchForm" .D}}</noscript>{{end}}
 </div>
 
 {{if not .User}}
@@ -89,4 +87,11 @@
 {{else}}
 <p class="muted">No repositories.</p>
 {{end}}
+{{end}}
+
+{{define "searchForm"}}
+<form method="get" action="/" class="search" id="search">
+  <input type="search" name="q" value="{{.Query}}" placeholder="Filter repositories…">
+  <button>Search</button>
+</form>
 {{end}}
