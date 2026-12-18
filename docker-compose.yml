@@ -1,0 +1,53 @@
+# Production-shaped reference: a registry with regauth as its auth server.
+#   docker compose up -d
+# Dev (live reload): docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# Put a TLS reverse proxy in front for real use; see "Deploying" in the README.
+# REGISTRY_HOST must be the hostname clients push to, and REGAUTH_URL where
+# clients (and browsers) reach regauth.
+
+services:
+  regauth:
+    image: ghcr.io/shanemcc/regauth:latest
+    restart: unless-stopped
+    environment:
+      REGAUTH_BASE_URL: ${REGAUTH_URL:-http://localhost:8080}
+      REGAUTH_REGISTRY_HOST: ${REGISTRY_HOST:-localhost:5000}
+      REGAUTH_REGISTRY_URL: http://registry:5000
+      # Shared with the registry below. Set it (e.g. openssl rand -hex 32):
+      # without it anyone who can reach regauth can fake push events.
+      REGAUTH_NOTIFY_SECRET: ${REGAUTH_NOTIFY_SECRET:-}
+    volumes:
+      # Holds the SQLite DB and the token signing key/cert (generated on first
+      # start). Must be writable by uid 10001.
+      - ./data/regauth:/data
+    ports:
+      - "8080:8080"
+
+  registry:
+    image: registry:2
+    restart: unless-stopped
+    depends_on:
+      regauth:
+        condition: service_healthy
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      REGISTRY_AUTH_TOKEN_REALM: ${REGAUTH_URL:-http://localhost:8080}/v2/token
+      REGISTRY_AUTH_TOKEN_SERVICE: ${REGISTRY_HOST:-localhost:5000}
+      REGISTRY_AUTH_TOKEN_ISSUER: ${REGISTRY_HOST:-localhost:5000}
+      REGISTRY_AUTH_TOKEN_ROOTCERTBUNDLE: /certs/token.crt
+      REGISTRY_NOTIFICATIONS_ENDPOINTS: |
+        - name: regauth
+          url: http://regauth:8080/v2/webhooks/events
+          headers:
+            Authorization: [Bearer ${REGAUTH_NOTIFY_SECRET}]
+          timeout: 5s
+          threshold: 5
+          backoff: 1s
+    volumes:
+      - ./data/registry:/var/lib/registry
+      # The directory, not the file: if the cert doesn't exist yet, docker would
+      # otherwise create a directory in its place.
+      - ./data/regauth:/certs:ro
+    ports:
+      - "5000:5000"

@@ -1,0 +1,50 @@
+# Dev overlay with live reload:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+# UI: http://localhost:8471   Registry: localhost:8472
+#   docker login localhost:8472
+#
+# Create the first admin with:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml exec regauth \
+#     ./data/air/regauth create-user --username admin --admin
+
+services:
+  regauth:
+    build:
+      context: .
+      target: dev
+    working_dir: /src
+    environment:
+      REGAUTH_BASE_URL: http://localhost:8471
+      REGAUTH_REGISTRY_HOST: localhost:8472
+      REGAUTH_NOTIFY_SECRET: dev-only-not-a-secret
+      REGAUTH_DATA_DIR: /src/data/regauth
+      REGAUTH_LISTEN: :8080
+      REGAUTH_LOG_LEVEL: debug
+      REGAUTH_SYNC_INTERVAL: 1m
+      GOCACHE: /src/data/go/cache
+      GOMODCACHE: /src/data/go/mod
+    volumes:
+      - .:/src
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    ports: !override
+      - "8471:8080"
+
+  registry:
+    environment:
+      REGISTRY_AUTH_TOKEN_REALM: http://localhost:8471/v2/token
+      REGISTRY_AUTH_TOKEN_SERVICE: localhost:8472
+      REGISTRY_AUTH_TOKEN_ISSUER: localhost:8472
+      REGISTRY_NOTIFICATIONS_ENDPOINTS: |
+        - name: regauth
+          url: http://regauth:8080/v2/webhooks/events
+          headers:
+            Authorization: [Bearer dev-only-not-a-secret]
+          timeout: 5s
+          threshold: 5
+          backoff: 1s
+    ports: !override
+      - "8472:5000"

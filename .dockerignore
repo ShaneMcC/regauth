@@ -1,8 +1,9 @@
-.git
 .github
 data
 deploy
+tmp
 *.db
 *.db-*
 Dockerfile
 .dockerignore
+docker-compose*.yml

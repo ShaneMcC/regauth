@@ -1,0 +1,11 @@
+# Live reload for docker-compose.dev.yml. Templates and static files are
+# embedded in the binary, so they trigger a rebuild too.
+root = "."
+tmp_dir = "data/air"
+
+[build]
+cmd = "go build -buildvcs=false -o ./data/air/regauth ./cmd/regauth"
+entrypoint = ["./data/air/regauth", "serve"]
+include_ext = ["go", "html", "css", "js", "sql"]
+exclude_dir = ["data", "deploy", ".git", ".github"]
+delay = 500
