@@ -11,15 +11,20 @@ RUN go install github.com/air-verse/air@v1.67.7
 CMD ["air", "-c", ".air.toml"]
 
 FROM base AS build
+ARG TARGETOS TARGETARCH
+ENV CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH
 COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod go mod download
+# Download and compile dependencies in layers keyed only on go.mod/go.sum, so
+# the layer cache (including CI's gha cache) carries them between builds and
+# only regauth itself is compiled when the source changes. The package list
+# is just the slow-to-build imports (mostly the pure-Go SQLite driver); it's
+# best-effort, so a stale entry only makes builds slower, never broken.
+RUN go mod download
+RUN go build -trimpath modernc.org/sqlite github.com/go-sql-driver/mysql golang.org/x/crypto/bcrypt \
+      github.com/golang-jwt/jwt/v5 github.com/coreos/go-oidc/v3/oidc golang.org/x/oauth2 || true
 
 COPY . .
-ARG TARGETOS TARGETARCH
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    VERSION="$(git describe --tags --always 2>/dev/null || echo dev) ($(date -u +%Y-%m-%d))" && \
-    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+RUN VERSION="$(git describe --tags --always 2>/dev/null || echo dev) ($(date -u +%Y-%m-%d))" && \
     go build -trimpath -ldflags "-s -w -X 'main.version=${VERSION}'" -o /out/regauth ./cmd/regauth
 
 FROM alpine:3.25 AS app
