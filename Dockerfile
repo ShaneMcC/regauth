@@ -18,7 +18,7 @@ COPY . .
 ARG TARGETOS TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev) ($(date -u +%Y-%m-%d))" && \
+    VERSION="$(git describe --tags --always 2>/dev/null || echo dev) ($(date -u +%Y-%m-%d))" && \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X 'main.version=${VERSION}'" -o /out/regauth ./cmd/regauth
 
