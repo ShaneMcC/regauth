@@ -303,3 +303,20 @@ func TestSafeNext(t *testing.T) {
 		}
 	}
 }
+
+func TestPasswordChangeLogsOutOtherSessions(t *testing.T) {
+	f := newFixture(t)
+	here, elsewhere := f.client(t, "alice"), f.client(t, "alice")
+	resp, err := here.PostForm(f.srv.URL+"/profile/password", url.Values{"current": {"password123"}, "new": {"newpassword456"}, "confirm": {"newpassword456"}})
+	must(t, err)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("password change: %d", resp.StatusCode)
+	}
+	if st, _ := get(t, here, f.srv.URL+"/profile"); st != 200 {
+		t.Errorf("changing browser was logged out: %d", st)
+	}
+	if st, _ := get(t, elsewhere, f.srv.URL+"/profile"); st != http.StatusSeeOther {
+		t.Errorf("other session still valid: %d", st)
+	}
+}

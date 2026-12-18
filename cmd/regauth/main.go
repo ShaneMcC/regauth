@@ -296,7 +296,10 @@ func setPassword(args []string) error {
 	if err := st.SetPassword(context.Background(), u.ID, hash); err != nil {
 		return err
 	}
+	if err := st.DeleteUserSessions(context.Background(), u.ID); err != nil {
+		return err
+	}
 	st.Audit(context.Background(), "cli", "user.password", u.Username, "")
-	fmt.Printf("password updated for %s\n", u.Username)
+	fmt.Printf("password updated for %s; their web sessions were logged out\n", u.Username)
 	return nil
 }

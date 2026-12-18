@@ -246,8 +246,17 @@ func (s *Server) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	// Log out everywhere else, then give this browser a fresh session.
+	if err := s.Store.DeleteUserSessions(r.Context(), u.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if err := s.startSession(w, r, u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	s.Store.Audit(r.Context(), u.Username, "user.password", u.Username, "")
-	s.redirect(w, r, "/profile", "Password changed. Note that this also changes your docker login password.")
+	s.redirect(w, r, "/profile", "Password changed, and any other sessions logged out. Note that this also changes your docker login password.")
 }
 
 // tokenOwner returns the user a token form targets: yourself, or (for admins)
@@ -449,6 +458,16 @@ func (s *Server) handleUserUpdate(w http.ResponseWriter, r *http.Request) {
 		if err := s.Store.SetPassword(r.Context(), u.ID, h); err != nil {
 			s.serverError(w, r, err)
 			return
+		}
+		if err := s.Store.DeleteUserSessions(r.Context(), u.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if u.ID == actor.ID {
+			if err := s.startSession(w, r, u); err != nil {
+				s.serverError(w, r, err)
+				return
+			}
 		}
 		s.Store.Audit(r.Context(), actor.Username, "user.password", u.Username, "")
 	}
