@@ -86,6 +86,9 @@ func (s *Server) Handler() http.Handler {
 		fmt.Fprintln(w, "ok")
 	})
 	mux.Handle("GET /static/", staticHandler())
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, staticFiles, "favicon.svg")
+	})
 
 	// UI.
 	mux.HandleFunc("GET /{$}", s.handleHome)

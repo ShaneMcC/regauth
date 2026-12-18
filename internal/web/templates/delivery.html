@@ -34,7 +34,7 @@
 <section>
   <h2>Response</h2>
   {{if $d.ResponseStatus.Valid}}
-    <p><strong class="status">HTTP {{$d.ResponseStatus.Int64}}</strong></p>
+    <p><strong class="status {{if lt $d.ResponseStatus.Int64 400}}http-ok{{else}}http-bad{{end}}">HTTP {{$d.ResponseStatus.Int64}}</strong></p>
     {{with $d.ResponseHeaders}}<h3>Headers</h3><pre>{{.}}</pre>{{end}}
     <h3>Body</h3>
     {{with $d.ResponseBody}}<pre class="json">{{jsonhl .}}</pre>{{else}}<p class="muted">(empty)</p>{{end}}

@@ -31,16 +31,17 @@
     <label>New password <input type="password" name="password" autocomplete="new-password" placeholder="leave blank to keep"></label>
     <div><button class="primary">Save</button></div>
   </form>
+  {{if ne $u.ID $.User.ID}}
+  <form method="post" action="/admin/users/{{$u.ID}}/delete" class="dangerzone">
+    <button class="danger" data-confirm="Delete user {{$u.Username}}? Their tokens stop working immediately.">Delete user</button>
+    <span class="muted">Their tokens stop working immediately.</span>
+  </form>
+  {{end}}
 </section>
 
 <section class="card">
   <h2>Teams</h2>
   {{range .D.Teams}}<a class="chip" href="/teams/{{.ID}}">{{.Name}}</a>{{else}}<p class="muted">Not in any teams.</p>{{end}}
-  {{if ne $u.ID $.User.ID}}
-  <form method="post" action="/admin/users/{{$u.ID}}/delete" class="dangerzone">
-    <button class="danger" data-confirm="Delete user {{$u.Username}}? Their tokens stop working immediately.">Delete user</button>
-  </form>
-  {{end}}
 </section>
 </div>
 

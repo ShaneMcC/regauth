@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{if .Title}}{{.Title}} · {{end}}{{.Cfg.SiteName}}</title>
+<link rel="icon" href="{{.Static}}/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="{{.Static}}/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{.Static}}/style.css">
 <script src="{{.Static}}/app.js" defer></script>
@@ -109,13 +110,13 @@
 {{if .Events}}
 <div class="scroll">
 <table>
-  <thead><tr><th>When</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th>{{if .Insider}}<th>Actor</th>{{end}}</tr></thead>
+  <thead><tr><th>When</th><th>Action</th>{{if not .HideRepo}}<th>Repository</th>{{end}}<th>Tag</th><th>Digest</th>{{if .Insider}}<th>Actor</th>{{end}}</tr></thead>
   <tbody>
   {{range .Events}}
   <tr class="{{if not .Tag}}untagged{{end}}">
     <td title="{{time .OccurredAt}}">{{ago .OccurredAt}}</td>
     <td><span class="badge action-{{.Action}}">{{.Action}}</span></td>
-    <td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>
+    {{if not $.HideRepo}}<td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>{{end}}
     <td class="mono">{{with .Tag}}{{.}}{{else}}<span class="muted" title="A per-platform manifest of a multi-arch push">untagged</span>{{end}}</td>
     <td class="mono" title="{{.Digest}} (click to copy)" data-copytext="{{.Digest}}">{{short .Digest}}</td>
     {{if $.Insider}}<td>{{.Actor}}</td>{{end}}
