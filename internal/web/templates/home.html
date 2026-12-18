@@ -2,7 +2,7 @@
 <div class="pagehead">
   <h1>Explore</h1>
   <form method="get" action="/" class="search">
-    <input type="search" name="q" value="{{.D.Query}}" placeholder="Search repositories…">
+    <input type="search" name="q" value="{{.D.Query}}" placeholder="Filter repositories…">
     <button>Search</button>
   </form>
 </div>
@@ -56,7 +56,7 @@
       <td>{{template "vis" .Visibility}}</td>
       {{if $.User}}<td>{{.TeamName}}</td>{{end}}
       <td class="num">{{.RepoCount}}</td>
-      <td class="muted">{{.Description}}</td>
+      <td class="desc-cell">{{.Description}}</td>
     </tr>
     {{end}}
     </tbody>

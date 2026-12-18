@@ -10,27 +10,30 @@
 <body>
 <header class="topbar">
   <nav class="wrap nav">
-    <a class="brand" href="/">{{.Cfg.SiteName}}</a>
-    <a href="/" class="{{if eq .Path "/"}}active{{end}}">Explore</a>
+    <a class="brand" href="/">{{template "i-brand"}}<span class="name">{{.Cfg.SiteName}}</span></a>
+    <a href="/" class="{{if or (eq .Path "/") (hasPrefix .Path "/n/") (hasPrefix .Path "/r/")}}active{{end}}">Explore</a>
     {{with .User}}
-      <a href="/teams">Teams</a>
-      {{if .Admin}}
-        <a href="/admin">Admin</a>
-        <a href="/admin/users">Users</a>
-        <a href="/admin/events">Events</a>
-        <a href="/deliveries">Deliveries</a>
-      {{end}}
+      <a href="/teams" class="{{if hasPrefix $.Path "/teams"}}active{{end}}">Teams</a>
+      {{if .Admin}}<a href="/admin" class="{{if or (hasPrefix $.Path "/admin") (eq $.Path "/deliveries")}}active{{end}}">Admin</a>{{end}}
     {{end}}
     <span class="spacer"></span>
     <form method="post" action="/theme" class="inline">
       <input type="hidden" name="next" value="{{.Path}}">
-      <button class="link theme-toggle" name="theme" value="{{if eq .Theme "light"}}dark{{else if eq .Theme "dark"}}auto{{else}}light{{end}}" title="Theme: {{or .Theme "auto"}} (click to change)">{{if eq .Theme "light"}}☀ light{{else if eq .Theme "dark"}}☾ dark{{else}}◐ auto{{end}}</button>
+      <button class="iconbtn" name="theme" value="{{if eq .Theme "light"}}dark{{else if eq .Theme "dark"}}auto{{else}}light{{end}}" title="Theme: {{or .Theme "auto"}} (click to change)" aria-label="Theme: {{or .Theme "auto"}}">{{if eq .Theme "light"}}{{template "i-sun"}}{{else if eq .Theme "dark"}}{{template "i-moon"}}{{else}}{{template "i-auto"}}{{end}}</button>
     </form>
     {{with .User}}
-      <a class="me" href="/profile"><img class="avatar" src="{{gravatar .Email}}" alt=""> {{.Name}}</a>
-      <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
+      <details class="menu">
+        <summary><img class="avatar" src="{{gravatar .Email}}" alt=""><span class="name">{{.Name}}</span>{{template "i-chevron"}}</summary>
+        <div class="menu-panel">
+          <div class="who"><strong>{{.Name}}</strong><span class="muted small">{{if .DisplayName}}{{.Username}}{{if .Admin}} · {{end}}{{end}}{{if .Admin}}admin{{end}}</span></div>
+          <a href="/profile">Your account</a>
+          <a href="/teams">Your teams</a>
+          <hr>
+          <form method="post" action="/logout"><button>Log out</button></form>
+        </div>
+      </details>
     {{else}}
-      <a href="/login?next={{.Path}}">Log in</a>
+      <a href="/login?next={{.Path}}" class="button small">Log in</a>
     {{end}}
   </nav>
 </header>
@@ -41,6 +44,21 @@
 {{if and .User .User.Admin}}<footer class="wrap footer">regauth {{.Version}} · registry {{.Cfg.RegistryHost}}</footer>{{end}}
 </body>
 </html>
+
+{{define "adminTabs"}}
+<nav class="tabs">
+  <a href="/admin" class="{{if eq .Path "/admin"}}active{{end}}">Overview</a>
+  <a href="/admin/users" class="{{if hasPrefix .Path "/admin/users"}}active{{end}}">Users</a>
+  <a href="/admin/events" class="{{if eq .Path "/admin/events"}}active{{end}}">Registry events</a>
+  <a href="/deliveries" class="{{if eq .Path "/deliveries"}}active{{end}}">Webhook deliveries</a>
+</nav>
+{{end}}
+
+{{define "i-brand"}}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>{{end}}
+{{define "i-sun"}}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>{{end}}
+{{define "i-moon"}}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>{{end}}
+{{define "i-auto"}}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>{{end}}
+{{define "i-chevron"}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>{{end}}
 
 {{define "vis"}}<span class="badge vis-{{.}}">{{.}}</span>{{end}}
 
@@ -95,7 +113,7 @@
     <td><span class="badge action-{{.Action}}">{{.Action}}</span></td>
     <td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>
     <td class="mono">{{.Tag}}</td>
-    <td class="mono" title="{{.Digest}}">{{short .Digest}}</td>
+    <td class="mono" title="{{.Digest}} (click to copy)" data-copytext="{{.Digest}}">{{short .Digest}}</td>
     {{if $.Insider}}<td>{{.Actor}}</td>{{end}}
   </tr>
   {{end}}

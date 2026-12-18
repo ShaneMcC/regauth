@@ -2,14 +2,17 @@
 {{$ns := .D.NS}}
 <nav class="crumbs"><a href="/">Explore</a> / <span>{{$ns.DisplayName}}</span></nav>
 <div class="pagehead">
-  <h1>{{$ns.DisplayName}} {{template "vis" $ns.Visibility}}{{if $ns.Unlisted}} <span class="badge">unlisted</span>{{end}}</h1>
-  {{if .D.Insider}}
-  <div class="meta">
-    Team: <a href="/teams/{{$ns.TeamID}}">{{$ns.TeamName}}</a>
-    {{with .D.Access.Role}} · your role: <strong>{{.}}</strong>{{end}}
-    {{if .D.Access.Push}} · you can push{{end}}
+  <div>
+    <h1>{{$ns.DisplayName}} {{template "vis" $ns.Visibility}}{{if $ns.Unlisted}} <span class="badge">unlisted</span>{{end}}</h1>
+    {{if .D.Insider}}
+    <div class="meta">
+      <span>Team <a href="/teams/{{$ns.TeamID}}">{{$ns.TeamName}}</a></span>
+      {{with .D.Access.Role}}<span>·</span><span>your role: <strong>{{.}}</strong></span>{{end}}
+      {{if .D.Access.Push}}<span>·</span><span>you can push</span>{{end}}
+    </div>
+    {{end}}
   </div>
-  {{end}}
+  {{if .D.Access.Manage}}<a class="button" href="#settings">Settings</a>{{end}}
 </div>
 {{with $ns.Description}}<p class="lead">{{.}}</p>{{end}}
 
@@ -25,7 +28,7 @@
       <td><a class="mono" href="/r/{{.Name}}">{{.ShortName}}</a>{{if .Unlisted}} <span class="badge">unlisted</span>{{end}}</td>
       <td class="num">{{.TagCount}}</td>
       <td title="{{time .UpdatedAt}}">{{ago .UpdatedAt}}</td>
-      <td class="muted">{{.Description}}</td>
+      <td class="desc-cell">{{.Description}}</td>
     </tr>
     {{end}}
     </tbody>
@@ -67,7 +70,7 @@
   {{end}}
 </section>
 
-<section class="card">
+<section class="card" id="settings">
   <h2>Settings</h2>
   <form method="post" action="/n/{{$ns.Slug}}/settings" class="stack">
     <label>Visibility

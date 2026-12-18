@@ -3,8 +3,10 @@
 {{$tag := "latest"}}{{with .D.Tags}}{{$tag = (index . 0).Name}}{{range .}}{{if eq .Name "latest"}}{{$tag = "latest"}}{{end}}{{end}}{{end}}{{with .D.Selected}}{{$tag = .}}{{end}}
 <nav class="crumbs"><a href="/">Explore</a> / <a href="/n/{{$ns.Slug}}">{{$ns.DisplayName}}</a> / <span>{{$repo.ShortName}}</span></nav>
 <div class="pagehead">
-  <h1 class="mono">{{$repo.Name}}</h1>
-  <div class="meta">{{template "vis" $ns.Visibility}}{{if $repo.Unlisted}} <span class="badge">unlisted</span>{{end}} · {{$repo.TagCount}} tags · updated {{ago $repo.UpdatedAt}}</div>
+  <div>
+    <h1 class="mono">{{$repo.Name}}</h1>
+    <div class="meta">{{template "vis" $ns.Visibility}}{{if $repo.Unlisted}} <span class="badge">unlisted</span>{{end}}<span>{{$repo.TagCount}} tags</span><span>·</span><span title="{{time $repo.UpdatedAt}}">updated {{ago $repo.UpdatedAt}}</span></div>
+  </div>
   {{if .D.Access.Manage}}
   <form method="post" action="/repo/unlisted" class="inline">
     <input type="hidden" name="repo" value="{{$repo.Name}}">
@@ -37,7 +39,7 @@
     {{range .D.Tags}}
     <tr class="{{if eq_s .Name $.D.Selected}}selected{{end}}">
       <td><a class="mono" href="?tag={{.Name}}#details"><strong>{{.Name}}</strong></a></td>
-      <td class="mono" title="{{.Digest}}">{{short .Digest}}</td>
+      <td class="mono" title="{{.Digest}} (click to copy)" data-copytext="{{.Digest}}">{{short .Digest}}</td>
       <td class="num">{{bytes .Size}}</td>
       {{if $.D.Insider}}<td>{{with .PushedBy}}{{.}}{{else}}<span class="muted">—</span>{{end}}</td>{{end}}
       <td title="{{time .PushedAt}}">{{ago .PushedAt}}</td>
@@ -66,7 +68,7 @@
   {{with $.D.InspectError}}<div class="error">Couldn't inspect this tag: {{.}}</div>{{end}}
   {{with $.D.Image}}
     <dl class="kv">
-      <dt>Digest</dt><dd class="mono break">{{.Digest}}</dd>
+      <dt>Digest</dt><dd class="mono break" title="Click to copy" data-copytext="{{.Digest}}">{{.Digest}}</dd>
       <dt>Media type</dt><dd class="mono break">{{.MediaType}}</dd>
     </dl>
     {{if .Platforms}}
@@ -78,7 +80,7 @@
         {{range .Platforms}}
         <tr>
           <td><strong>{{with .Platform}}{{.}}{{else}}unknown{{end}}</strong></td>
-          <td class="mono" title="{{.Digest}}">{{short .Digest}}</td>
+          <td class="mono" title="{{.Digest}} (click to copy)" data-copytext="{{.Digest}}">{{short .Digest}}</td>
           <td class="num">{{bytes .Size}}</td>
           <td class="num">{{with .Layers}}{{.}}{{else}}—{{end}}</td>
           <td>{{if .Created.IsZero}}—{{else}}<span title="{{time .Created}}">{{ago .Created}}</span>{{end}}</td>

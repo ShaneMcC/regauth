@@ -1,4 +1,5 @@
 {{define "content"}}
+{{if not .D.NS}}{{template "adminTabs" .}}{{end}}
 {{with .D.NS}}
 <nav class="crumbs"><a href="/">Explore</a> / <a href="/n/{{.Slug}}">{{.DisplayName}}</a> / <a href="/n/{{.Slug}}/webhooks">Webhooks</a> / <span>Deliveries</span></nav>
 {{end}}

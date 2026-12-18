@@ -1,16 +1,20 @@
 {{define "content"}}
-<div class="narrow card">
-  <h1>Log in</h1>
-  {{with .D.Error}}<div class="error">{{.}}</div>{{end}}
-  <form method="post" action="/login" class="stack">
-    <input type="hidden" name="next" value="{{.D.Next}}">
-    <label>Username <input name="username" value="{{.D.Username}}" autocomplete="username" required autofocus></label>
-    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
-    <button class="primary">Log in</button>
-  </form>
-  {{if .Cfg.OIDCEnabled}}
-  <div class="or"><span>or</span></div>
-  <a class="button block" href="/auth/oidc?next={{.D.Next}}">Log in with {{.Cfg.OIDCName}}</a>
-  {{end}}
+<div class="authcard">
+  <div class="brandmark">{{template "i-brand"}}</div>
+  <h1>Log in to {{.Cfg.SiteName}}</h1>
+  <p class="sub">Use your registry account{{if .Cfg.OIDCEnabled}} or {{.Cfg.OIDCName}}{{end}}.</p>
+  <div class="card">
+    {{with .D.Error}}<div class="error">{{.}}</div>{{end}}
+    <form method="post" action="/login" class="stack">
+      <input type="hidden" name="next" value="{{.D.Next}}">
+      <label>Username <input name="username" value="{{.D.Username}}" autocomplete="username" required autofocus></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="primary">Log in</button>
+    </form>
+    {{if .Cfg.OIDCEnabled}}
+    <div class="or">or</div>
+    <a class="button block" href="/auth/oidc?next={{.D.Next}}">Continue with {{.Cfg.OIDCName}}</a>
+    {{end}}
+  </div>
 </div>
 {{end}}

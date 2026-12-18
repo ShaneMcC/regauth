@@ -1,4 +1,5 @@
 {{define "content"}}
+{{template "adminTabs" .}}
 <div class="pagehead"><h1>Registry events</h1></div>
 <p class="muted">Manifest pushes and deletes received from the registry, newest first.</p>
 {{if .D.Events}}
@@ -12,7 +13,7 @@
     <td><span class="badge action-{{.Action}}">{{.Action}}</span></td>
     <td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>
     <td class="mono">{{.Tag}}</td>
-    <td class="mono" title="{{.Digest}}">{{short .Digest}}</td>
+    <td class="mono" title="{{.Digest}} (click to copy)" data-copytext="{{.Digest}}">{{short .Digest}}</td>
     <td>{{.Actor}}</td>
   </tr>
   <tr class="subrow"><td colspan="6"><details><summary class="muted small">raw event</summary><pre class="small json">{{jsonhl .Raw}}</pre></details></td></tr>

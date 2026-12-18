@@ -45,6 +45,7 @@ func (s *Server) parseTemplates() error {
 		"nulltime":   func(t sql.NullTime) time.Time { return t.Time },
 		"prettyjson": prettyJSON,
 		"join":       strings.Join,
+		"hasPrefix":  strings.HasPrefix,
 		"envpair": func(kv string) []string {
 			k, v, _ := strings.Cut(kv, "=")
 			return []string{k, v}

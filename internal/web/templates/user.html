@@ -1,9 +1,12 @@
 {{define "content"}}
+{{template "adminTabs" .}}
 {{$u := .D.U}}
 <nav class="crumbs"><a href="/admin/users">Users</a> / <span>{{$u.Username}}</span></nav>
 <div class="pagehead">
-  <h1><img class="avatar big" src="{{gravatar $u.Email}}" alt=""> {{$u.Username}}</h1>
-  <div class="meta">created {{ago $u.CreatedAt}}{{if $u.LastLoginAt.Valid}} · last web login {{ago (nulltime $u.LastLoginAt)}}{{end}}</div>
+  <div>
+    <h1><img class="avatar big" src="{{gravatar $u.Email}}" alt=""> {{$u.Username}}</h1>
+    <div class="meta">created {{ago $u.CreatedAt}}{{if $u.LastLoginAt.Valid}} · last web login {{ago (nulltime $u.LastLoginAt)}}{{end}}</div>
+  </div>
 </div>
 {{with .D.Error}}<div class="error">{{.}}</div>{{end}}
 {{template "newToken" (dict "Token" .D.NewToken "Host" .Cfg.RegistryHost "Username" $u.Username)}}
