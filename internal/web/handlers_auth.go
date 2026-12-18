@@ -120,8 +120,13 @@ func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
 	}
 	state, nonce, verifier := randomToken(), randomToken(), oauth2.GenerateVerifier()
 	next := safeNext(r.URL.Query().Get("next"))
+	// link=1 attaches the identity to the logged-in user instead of logging in.
+	mode := "login"
+	if r.URL.Query().Get("link") == "1" && currentUser(r) != nil {
+		mode, next = "link", "/profile"
+	}
 	http.SetCookie(w, &http.Cookie{
-		Name: oidcStateCookie, Value: strings.Join([]string{state, nonce, verifier, next}, "|"), Path: "/auth/oidc",
+		Name: oidcStateCookie, Value: strings.Join([]string{state, nonce, verifier, mode, next}, "|"), Path: "/auth/oidc",
 		MaxAge: 600, HttpOnly: true, Secure: s.Cfg.SecureCookies(), SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, p.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
@@ -136,10 +141,10 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	c, err := r.Cookie(oidcStateCookie)
 	var parts []string
 	if err == nil {
-		parts = strings.SplitN(c.Value, "|", 4)
+		parts = strings.SplitN(c.Value, "|", 5)
 	}
 	http.SetCookie(w, &http.Cookie{Name: oidcStateCookie, Path: "/auth/oidc", MaxAge: -1})
-	if err != nil || len(parts) != 4 || r.URL.Query().Get("state") != parts[0] {
+	if err != nil || len(parts) != 5 || r.URL.Query().Get("state") != parts[0] {
 		s.badRequest(w, r, "Login session expired or invalid; please try again.")
 		return
 	}
@@ -165,18 +170,54 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	if parts[3] == "link" {
+		s.linkOIDC(w, r, idt.Subject)
+		return
+	}
 	u, err := s.oidcUser(ctx, p.cfg, idt.Subject, claims)
 	if err != nil {
-		slog.Info("oidc login rejected", "sub", idt.Subject, "err", err)
+		slog.Info("oidc login rejected", "sub", idt.Subject, "preferred_username", claimString(claims, "preferred_username"), "email", claimString(claims, "email"), "err", err)
 		w.WriteHeader(http.StatusForbidden)
-		s.render(w, r, "login", "Log in", map[string]any{"Next": parts[3], "Error": err.Error()})
+		s.render(w, r, "login", "Log in", map[string]any{"Next": parts[4],
+			"Error": err.Error() + " If you have an account, log in with your password and link " + s.Cfg.OIDC.Name + " from your profile."})
 		return
 	}
 	if err := s.startSession(w, r, u); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	http.Redirect(w, r, safeNext(parts[3]), http.StatusSeeOther)
+	http.Redirect(w, r, safeNext(parts[4]), http.StatusSeeOther)
+}
+
+// linkOIDC attaches an OIDC identity to the logged-in user.
+func (s *Server) linkOIDC(w http.ResponseWriter, r *http.Request, sub string) {
+	u := currentUser(r)
+	if u == nil {
+		s.redirect(w, r, "/login", "Log in first, then link your account from your profile.")
+		return
+	}
+	if other, err := s.Store.GetUserByOIDC(r.Context(), sub); err == nil && other.ID != u.ID {
+		s.redirect(w, r, "/profile", "That "+s.Cfg.OIDC.Name+" account is already linked to another user.")
+		return
+	}
+	u.OIDCSubject = sql.NullString{String: sub, Valid: true}
+	if err := s.Store.UpdateUser(r.Context(), u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.Store.Audit(r.Context(), u.Username, "oidc.link", u.Username, sub)
+	s.redirect(w, r, "/profile", "Linked your "+s.Cfg.OIDC.Name+" account. You can now log in with it.")
+}
+
+func (s *Server) handleOIDCUnlink(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	u.OIDCSubject = sql.NullString{}
+	if err := s.Store.UpdateUser(r.Context(), u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.Store.Audit(r.Context(), u.Username, "oidc.unlink", u.Username, "")
+	s.redirect(w, r, "/profile", "Unlinked your "+s.Cfg.OIDC.Name+" account.")
 }
 
 func claimString(c map[string]any, k string) string {
@@ -198,7 +239,7 @@ func (s *Server) oidcUser(ctx context.Context, cfg config.OIDCConfig, sub string
 				u = x
 			}
 		}
-		if u == nil && cfg.LinkByEmail && email != "" && emailVerified {
+		if u == nil && cfg.LinkByEmail && email != "" && (emailVerified || !cfg.RequireVerifiedEmail) {
 			if x, err := s.Store.GetUserByEmail(ctx, email); err == nil && !x.OIDCSubject.Valid {
 				u = x
 			}

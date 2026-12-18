@@ -17,8 +17,26 @@
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   color-scheme: light dark;
 }
+/* Dark palette: chosen explicitly, or following the OS unless light was chosen. */
+:root[data-theme="dark"] {
+  --bg: #12151b;
+  --surface: #1a1e26;
+  --text: #e3e6eb;
+  --muted: #8c94a3;
+  --border: #2b313c;
+  --accent: #5b92f0;
+  --accent-text: #0d1117;
+  --row-hover: #20252f;
+  --selected: #1f2b40;
+  --code-bg: #232833;
+  --ok: #4cc07f;      --ok-bg: #173022;
+  --bad: #ef6a63;     --bad-bg: #3a1b1a;
+  --pend: #e0a83a;    --pend-bg: #352a12;
+  --info: #8eaaf0;    --info-bg: #1e2740;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #12151b;
     --surface: #1a1e26;
     --text: #e3e6eb;
@@ -35,6 +53,7 @@
     --info: #8eaaf0;    --info-bg: #1e2740;
   }
 }
+:root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 html { font-size: 15px; }
@@ -215,3 +234,21 @@ a.stat:hover { border-color: var(--accent); text-decoration: none; }
 details.desc summary { cursor: pointer; color: var(--muted); margin-bottom: .3rem; }
 details summary { cursor: pointer; }
 .status { font-size: 1.05rem; }
+
+.theme-toggle { font-size: .85rem; color: var(--muted); }
+
+/* Syntax-highlighted JSON: keep its shape and scroll sideways, don't wrap. */
+pre.json { white-space: pre; word-break: normal; tab-size: 2; line-height: 1.45; }
+.j-key { color: var(--info); }
+.j-str { color: var(--ok); }
+.j-num { color: var(--pend); }
+.j-lit { color: var(--bad); }
+
+/* Key/value tables (env, labels). */
+table.env td { vertical-align: top; }
+table.env .envkey { color: var(--info); white-space: nowrap; font-weight: 600; width: 1%; }
+table.env .envval { word-break: break-all; }
+.detail h3 { margin-top: 1.2rem; }
+.nowrap { white-space: nowrap; }
+tr.subrow td { padding-top: 0; border-top: 0; }
+tr.subrow summary { cursor: pointer; }

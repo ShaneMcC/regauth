@@ -48,13 +48,13 @@
   {{if .D.Namespaces}}
   <div class="scroll">
   <table>
-    <thead><tr><th>Namespace</th><th>Visibility</th><th>Team</th><th class="num">Repos</th><th>Description</th></tr></thead>
+    <thead><tr><th>Namespace</th><th>Visibility</th>{{if .User}}<th>Team</th>{{end}}<th class="num">Repos</th><th>Description</th></tr></thead>
     <tbody>
     {{range .D.Namespaces}}
     <tr>
-      <td><a href="/n/{{.Slug}}"><strong>{{.DisplayName}}</strong></a></td>
+      <td><a href="/n/{{.Slug}}"><strong>{{.DisplayName}}</strong></a>{{if .Unlisted}} <span class="badge">unlisted</span>{{end}}</td>
       <td>{{template "vis" .Visibility}}</td>
-      <td>{{.TeamName}}</td>
+      {{if $.User}}<td>{{.TeamName}}</td>{{end}}
       <td class="num">{{.RepoCount}}</td>
       <td class="muted">{{.Description}}</td>
     </tr>

@@ -81,8 +81,18 @@ func (s *Server) handleTeam(w http.ResponseWriter, r *http.Request) {
 	}
 	data := map[string]any{"Team": t, "Members": members, "Namespaces": nss, "CanManage": canManage}
 	if canManage {
+		in := map[int64]bool{}
+		for _, m := range members {
+			in[m.User.ID] = true
+		}
 		users, _ := s.Store.ListUsers(r.Context())
-		data["Users"] = users
+		var candidates []*store.User
+		for _, u := range users {
+			if !in[u.ID] && u.Enabled {
+				candidates = append(candidates, u)
+			}
+		}
+		data["Users"] = candidates
 	}
 	s.render(w, r, "team", t.Name, data)
 }

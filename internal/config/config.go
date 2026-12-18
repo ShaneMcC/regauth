@@ -23,6 +23,8 @@ type Config struct {
 	BaseURL string
 	// RegistryHost is the hostname users push/pull with, shown in the UI.
 	RegistryHost string
+	// SiteName is shown in the page header and titles.
+	SiteName string
 
 	// Token issuing.
 	Service   string
@@ -73,8 +75,11 @@ type OIDCConfig struct {
 	// same username (preferred_username claim) if not already linked.
 	LinkByUsername bool
 	// LinkByEmail links an OIDC login to an existing local user with the same
-	// (verified) email address if not already linked.
+	// email address if not already linked.
 	LinkByEmail bool
+	// RequireVerifiedEmail limits LinkByEmail to emails the provider marks as
+	// verified (email_verified).
+	RequireVerifiedEmail bool
 	// AdminValue, if set, grants admin on login to users whose AdminClaim
 	// (a string or list of strings) contains it, and revokes it otherwise.
 	AdminValue string
@@ -92,6 +97,7 @@ func Load() (*Config, error) {
 		Listen:            env("REGAUTH_LISTEN", ":8080"),
 		DataDir:           env("REGAUTH_DATA_DIR", "./data"),
 		BaseURL:           strings.TrimRight(env("REGAUTH_BASE_URL", "http://localhost:8080"), "/"),
+		SiteName:          env("REGAUTH_SITE_NAME", "Registry"),
 		RegistryURL:       strings.TrimRight(env("REGAUTH_REGISTRY_URL", "http://registry:5000"), "/"),
 		NotifySecret:      os.Getenv("REGAUTH_NOTIFY_SECRET"),
 		DeliveryWorkers:   envInt("REGAUTH_DELIVERY_WORKERS", 4),
@@ -99,16 +105,17 @@ func Load() (*Config, error) {
 		SyncInterval:      envDuration("REGAUTH_SYNC_INTERVAL", 15*time.Minute),
 		DeliveryRetention: envDuration("REGAUTH_DELIVERY_RETENTION", 180*24*time.Hour),
 		OIDC: OIDCConfig{
-			Issuer:         os.Getenv("REGAUTH_OIDC_ISSUER"),
-			ClientID:       os.Getenv("REGAUTH_OIDC_CLIENT_ID"),
-			ClientSecret:   os.Getenv("REGAUTH_OIDC_CLIENT_SECRET"),
-			Name:           env("REGAUTH_OIDC_NAME", "SSO"),
-			AutoCreate:     envBool("REGAUTH_OIDC_AUTO_CREATE", false),
-			LinkByUsername: envBool("REGAUTH_OIDC_LINK_BY_USERNAME", true),
-			LinkByEmail:    envBool("REGAUTH_OIDC_LINK_BY_EMAIL", false),
-			AdminValue:     os.Getenv("REGAUTH_OIDC_ADMIN_VALUE"),
-			AdminClaim:     env("REGAUTH_OIDC_ADMIN_CLAIM", "entitlements"),
-			Scopes:         strings.Fields(env("REGAUTH_OIDC_SCOPES", "openid profile email")),
+			Issuer:               os.Getenv("REGAUTH_OIDC_ISSUER"),
+			ClientID:             os.Getenv("REGAUTH_OIDC_CLIENT_ID"),
+			ClientSecret:         os.Getenv("REGAUTH_OIDC_CLIENT_SECRET"),
+			Name:                 env("REGAUTH_OIDC_NAME", "SSO"),
+			AutoCreate:           envBool("REGAUTH_OIDC_AUTO_CREATE", false),
+			LinkByUsername:       envBool("REGAUTH_OIDC_LINK_BY_USERNAME", true),
+			LinkByEmail:          envBool("REGAUTH_OIDC_LINK_BY_EMAIL", false),
+			RequireVerifiedEmail: envBool("REGAUTH_OIDC_REQUIRE_VERIFIED_EMAIL", true),
+			AdminValue:           os.Getenv("REGAUTH_OIDC_ADMIN_VALUE"),
+			AdminClaim:           env("REGAUTH_OIDC_ADMIN_CLAIM", "entitlements"),
+			Scopes:               strings.Fields(env("REGAUTH_OIDC_SCOPES", "openid profile email")),
 		},
 		Limits: AuthLimits{
 			MaxFailures: envInt("REGAUTH_AUTH_MAX_FAILURES", 10),

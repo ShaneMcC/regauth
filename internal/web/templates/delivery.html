@@ -29,7 +29,7 @@
   {{if $d.RequestURL}}<p class="mono break"><strong>{{$d.RequestMethod}}</strong> {{$d.RequestURL}}</p>{{else}}<p class="muted">Not sent yet.</p>{{end}}
   {{with $d.RequestHeaders}}<h3>Headers</h3><pre>{{.}}</pre>{{end}}
   <h3>Body</h3>
-  <pre>{{prettyjson $d.RequestBody}}</pre>
+  <pre class="json">{{jsonhl $d.RequestBody}}</pre>
 </section>
 <section>
   <h2>Response</h2>
@@ -37,7 +37,7 @@
     <p><strong class="status">HTTP {{$d.ResponseStatus.Int64}}</strong></p>
     {{with $d.ResponseHeaders}}<h3>Headers</h3><pre>{{.}}</pre>{{end}}
     <h3>Body</h3>
-    {{with $d.ResponseBody}}<pre>{{prettyjson .}}</pre>{{else}}<p class="muted">(empty)</p>{{end}}
+    {{with $d.ResponseBody}}<pre class="json">{{jsonhl .}}</pre>{{else}}<p class="muted">(empty)</p>{{end}}
   {{else}}
     <p class="muted">{{if $d.Error}}No response received.{{else}}No response yet.{{end}}</p>
   {{end}}
@@ -68,7 +68,7 @@
 <section>
   <details>
     <summary>Registry event <span class="mono">{{.EventID}}</span> · received {{time .ReceivedAt}}</summary>
-    <pre>{{prettyjson .Raw}}</pre>
+    <pre class="json">{{jsonhl .Raw}}</pre>
   </details>
 </section>
 {{end}}

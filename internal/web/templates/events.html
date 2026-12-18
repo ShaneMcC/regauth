@@ -4,18 +4,18 @@
 {{if .D.Events}}
 <div class="scroll">
 <table>
-  <thead><tr><th>Received</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th><th>Actor</th><th></th></tr></thead>
+  <thead><tr><th>Received</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th><th>Actor</th></tr></thead>
   <tbody>
   {{range .D.Events}}
   <tr>
-    <td title="occurred {{time .OccurredAt}}">{{time .ReceivedAt}} <span class="muted">{{ago .ReceivedAt}}</span></td>
+    <td class="nowrap" title="received {{time .ReceivedAt}}, occurred {{time .OccurredAt}}">{{ago .ReceivedAt}}</td>
     <td><span class="badge action-{{.Action}}">{{.Action}}</span></td>
     <td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>
     <td class="mono">{{.Tag}}</td>
     <td class="mono" title="{{.Digest}}">{{short .Digest}}</td>
     <td>{{.Actor}}</td>
-    <td><details><summary>JSON</summary><pre class="small">{{prettyjson .Raw}}</pre></details></td>
   </tr>
+  <tr class="subrow"><td colspan="6"><details><summary class="muted small">raw event</summary><pre class="small json">{{jsonhl .Raw}}</pre></details></td></tr>
   {{end}}
   </tbody>
 </table>

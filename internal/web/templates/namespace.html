@@ -2,12 +2,14 @@
 {{$ns := .D.NS}}
 <nav class="crumbs"><a href="/">Explore</a> / <span>{{$ns.DisplayName}}</span></nav>
 <div class="pagehead">
-  <h1>{{$ns.DisplayName}} {{template "vis" $ns.Visibility}}</h1>
+  <h1>{{$ns.DisplayName}} {{template "vis" $ns.Visibility}}{{if $ns.Unlisted}} <span class="badge">unlisted</span>{{end}}</h1>
+  {{if .D.Insider}}
   <div class="meta">
-    Team: {{if .User}}<a href="/teams/{{$ns.TeamID}}">{{$ns.TeamName}}</a>{{else}}{{$ns.TeamName}}{{end}}
+    Team: <a href="/teams/{{$ns.TeamID}}">{{$ns.TeamName}}</a>
     {{with .D.Access.Role}} · your role: <strong>{{.}}</strong>{{end}}
     {{if .D.Access.Push}} · you can push{{end}}
   </div>
+  {{end}}
 </div>
 {{with $ns.Description}}<p class="lead">{{.}}</p>{{end}}
 
@@ -20,7 +22,7 @@
     <tbody>
     {{range .D.Repos}}
     <tr>
-      <td><a class="mono" href="/r/{{.Name}}">{{.ShortName}}</a></td>
+      <td><a class="mono" href="/r/{{.Name}}">{{.ShortName}}</a>{{if .Unlisted}} <span class="badge">unlisted</span>{{end}}</td>
       <td class="num">{{.TagCount}}</td>
       <td title="{{time .UpdatedAt}}">{{ago .UpdatedAt}}</td>
       <td class="muted">{{.Description}}</td>
@@ -37,7 +39,7 @@
 {{if not $ns.Global}}
 <section>
   <h2>Recent activity</h2>
-  {{template "events" .D.Events}}
+  {{template "events" (dict "Events" .D.Events "Insider" .D.Insider)}}
 </section>
 {{end}}
 
@@ -81,6 +83,8 @@
       </select>
     </label>
     <label>Description <textarea name="description" rows="2">{{$ns.Description}}</textarea></label>
+    <label class="check"><input type="checkbox" name="unlisted" value="1" {{if $ns.Unlisted}}checked{{end}}> Unlisted
+      <span class="muted">Hide it (and its repositories) from browsing and search for anyone outside the team. Who can pull is still set by visibility above.</span></label>
     <div><button class="primary">Save settings</button></div>
   </form>
   {{if and .User.Admin (not $ns.Global)}}

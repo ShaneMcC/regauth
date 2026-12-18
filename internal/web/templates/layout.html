@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{{with .Theme}} data-theme="{{.}}"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{if .Title}}{{.Title}} · {{end}}regauth</title>
+<title>{{if .Title}}{{.Title}} · {{end}}{{.Cfg.SiteName}}</title>
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/app.js" defer></script>
 </head>
 <body>
 <header class="topbar">
   <nav class="wrap nav">
-    <a class="brand" href="/">regauth</a>
+    <a class="brand" href="/">{{.Cfg.SiteName}}</a>
     <a href="/" class="{{if eq .Path "/"}}active{{end}}">Explore</a>
     {{with .User}}
       <a href="/teams">Teams</a>
@@ -22,6 +22,10 @@
       {{end}}
     {{end}}
     <span class="spacer"></span>
+    <form method="post" action="/theme" class="inline">
+      <input type="hidden" name="next" value="{{.Path}}">
+      <button class="link theme-toggle" name="theme" value="{{if eq .Theme "light"}}dark{{else if eq .Theme "dark"}}auto{{else}}light{{end}}" title="Theme: {{or .Theme "auto"}} (click to change)">{{if eq .Theme "light"}}☀ light{{else if eq .Theme "dark"}}☾ dark{{else}}◐ auto{{end}}</button>
+    </form>
     {{with .User}}
       <a class="me" href="/profile"><img class="avatar" src="{{gravatar .Email}}" alt=""> {{.Name}}</a>
       <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
@@ -34,7 +38,7 @@
   {{with .Flash}}<div class="flash">{{.}}</div>{{end}}
   {{template "content" .}}
 </main>
-<footer class="wrap footer">regauth {{.Version}} · registry {{.Cfg.RegistryHost}}</footer>
+{{if and .User .User.Admin}}<footer class="wrap footer">regauth {{.Version}} · registry {{.Cfg.RegistryHost}}</footer>{{end}}
 </body>
 </html>
 
@@ -80,19 +84,19 @@
 {{end}}
 
 {{define "events"}}
-{{if .}}
+{{if .Events}}
 <div class="scroll">
 <table>
-  <thead><tr><th>When</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th><th>Actor</th></tr></thead>
+  <thead><tr><th>When</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th>{{if .Insider}}<th>Actor</th>{{end}}</tr></thead>
   <tbody>
-  {{range .}}
+  {{range .Events}}
   <tr>
     <td title="{{time .OccurredAt}}">{{ago .OccurredAt}}</td>
     <td><span class="badge action-{{.Action}}">{{.Action}}</span></td>
     <td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>
     <td class="mono">{{.Tag}}</td>
     <td class="mono" title="{{.Digest}}">{{short .Digest}}</td>
-    <td>{{.Actor}}</td>
+    {{if $.Insider}}<td>{{.Actor}}</td>{{end}}
   </tr>
   {{end}}
   </tbody>

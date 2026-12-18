@@ -44,19 +44,61 @@ func (s *Server) loadNamespace(w http.ResponseWriter, r *http.Request) (*store.N
 	return ns, a, true
 }
 
+// memberTeams returns the IDs of teams the user belongs to (nil for
+// anonymous users). Admins are treated as members of everything elsewhere.
+func (s *Server) memberTeams(r *http.Request) map[int64]bool {
+	u := currentUser(r)
+	if u == nil {
+		return nil
+	}
+	member := map[int64]bool{}
+	teams, _ := s.Store.ListTeams(r.Context(), u.ID)
+	for _, t := range teams {
+		member[t.ID] = true
+	}
+	return member
+}
+
+// insider reports whether the user may see a namespace's internals (team
+// name, who pushed, unlisted content): team members and admins.
+func insider(u *store.User, member map[int64]bool, ns *store.Namespace) bool {
+	return u != nil && (u.Admin || member[ns.TeamID])
+}
+
 func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
-	nss, err := s.Store.ListNamespaces(r.Context(), store.NamespaceFilter{User: u})
+	all, err := s.Store.ListNamespaces(r.Context(), store.NamespaceFilter{User: u})
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	ids := make([]int64, 0, len(nss))
+	member := s.memberTeams(r)
+	// Outsiders only see listed namespaces that have something in them.
+	var nss, mine []*store.Namespace
+	ids := make([]int64, 0, len(all))
 	byID := map[int64]*store.Namespace{}
-	for _, n := range nss {
+	for _, n := range all {
+		in := insider(u, member, n)
+		if !in && n.Unlisted {
+			continue
+		}
 		ids = append(ids, n.ID)
 		byID[n.ID] = n
+		if !in {
+			n.TeamName = ""
+		}
+		if in || n.RepoCount > 0 {
+			nss = append(nss, n)
+		}
+		if member[n.TeamID] {
+			mine = append(mine, n)
+		}
 	}
+	visible := func(repo *store.Repository) bool {
+		ns := byID[repo.NamespaceID]
+		return ns != nil && (!repo.Unlisted || insider(u, member, ns))
+	}
+
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	var repos []*store.Repository
 	if q != "" {
@@ -66,27 +108,19 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, repo := range all {
-			if byID[repo.NamespaceID] != nil && strings.Contains(strings.ToLower(repo.Name), strings.ToLower(q)) {
+			if visible(repo) && strings.Contains(strings.ToLower(repo.Name), strings.ToLower(q)) {
 				repos = append(repos, repo)
 			}
 		}
 	} else {
-		repos, err = s.Store.RecentRepositories(r.Context(), ids, 15)
+		recent, err := s.Store.RecentRepositories(r.Context(), ids, 100)
 		if err != nil {
 			s.serverError(w, r, err)
 			return
 		}
-	}
-	var mine []*store.Namespace
-	if u != nil {
-		teams, _ := s.Store.ListTeams(r.Context(), u.ID)
-		member := map[int64]bool{}
-		for _, t := range teams {
-			member[t.ID] = true
-		}
-		for _, n := range nss {
-			if member[n.TeamID] {
-				mine = append(mine, n)
+		for _, repo := range recent {
+			if visible(repo) && len(repos) < 15 {
+				repos = append(repos, repo)
 			}
 		}
 	}
@@ -100,15 +134,35 @@ func (s *Server) handleNamespace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	repos, err := s.Store.ListRepositories(r.Context(), ns.ID)
+	all, err := s.Store.ListRepositories(r.Context(), ns.ID)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	data := map[string]any{"NS": ns, "Access": access, "Repos": repos}
+	in := insider(currentUser(r), s.memberTeams(r), ns)
+	var repos []*store.Repository
+	for _, repo := range all {
+		if in || !repo.Unlisted {
+			repos = append(repos, repo)
+		}
+	}
+	if !in {
+		ns.TeamName = ""
+	}
+	data := map[string]any{"NS": ns, "Access": access, "Repos": repos, "Insider": in}
 	if !ns.Global {
-		events, _ := s.Store.ListEvents(r.Context(), ns.Name+"/", "", 15)
-		data["Events"] = events
+		events, _ := s.Store.ListEvents(r.Context(), ns.Name+"/", "", 50)
+		hidden := map[string]bool{}
+		for _, repo := range all {
+			hidden[repo.Name] = repo.Unlisted && !in
+		}
+		var shown []*store.RegistryEvent
+		for _, e := range events {
+			if !hidden[e.Repository] && len(shown) < 15 {
+				shown = append(shown, e)
+			}
+		}
+		data["Events"] = shown
 	}
 	if access.Manage {
 		data["Teams"] = s.assignableTeams(r)
@@ -166,6 +220,7 @@ func (s *Server) handleNamespaceSettings(w http.ResponseWriter, r *http.Request)
 	ns.Visibility = store.Visibility(vis)
 	ns.TeamID = teamID
 	ns.Description = strings.TrimSpace(r.FormValue("description"))
+	ns.Unlisted = r.FormValue("unlisted") == "1"
 	if err := s.Store.UpdateNamespace(r.Context(), ns); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -284,7 +339,11 @@ func (s *Server) handleRepository(w http.ResponseWriter, r *http.Request) {
 	for _, v := range shared {
 		sort.Strings(v)
 	}
-	data := map[string]any{"Repo": repo, "NS": ns, "Access": access, "Tags": tags, "Shared": shared}
+	in := insider(currentUser(r), s.memberTeams(r), ns)
+	if !in {
+		ns.TeamName = ""
+	}
+	data := map[string]any{"Repo": repo, "NS": ns, "Access": access, "Tags": tags, "Shared": shared, "Insider": in}
 	if sel := r.URL.Query().Get("tag"); sel != "" {
 		data["Selected"] = sel
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -315,6 +374,28 @@ func (s *Server) handleRepoDescription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.redirect(w, r, "/r/"+repo.Name, "Description saved.")
+}
+
+func (s *Server) handleRepoUnlisted(w http.ResponseWriter, r *http.Request) {
+	repo, ns, access, ok := s.loadRepo(w, r, r.FormValue("repo"))
+	if !ok {
+		return
+	}
+	if !access.Manage {
+		s.forbidden(w, r)
+		return
+	}
+	unlisted := r.FormValue("unlisted") == "1"
+	if err := s.Store.SetRepositoryUnlisted(r.Context(), repo.ID, unlisted); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.Store.Audit(r.Context(), currentUser(r).Username, "repository.unlisted", repo.Name, fmt.Sprint(unlisted))
+	msg := "Repository is listed again."
+	if unlisted {
+		msg = "Repository is now unlisted: hidden from browsing for anyone outside " + ns.TeamName + ", but still pullable as before."
+	}
+	s.redirect(w, r, "/r/"+repo.Name, msg)
 }
 
 func (s *Server) handleDeleteTag(w http.ResponseWriter, r *http.Request) {

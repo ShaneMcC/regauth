@@ -93,8 +93,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /login", s.handleLoginForm)
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("POST /logout", s.handleLogout)
+	mux.HandleFunc("POST /theme", s.handleTheme)
 	mux.HandleFunc("GET /auth/oidc", s.handleOIDCStart)
 	mux.HandleFunc("GET /auth/oidc/callback", s.handleOIDCCallback)
+	mux.HandleFunc("POST /auth/oidc/unlink", s.requireUser(s.handleOIDCUnlink))
 
 	mux.HandleFunc("GET /n/{ns}", s.handleNamespace)
 	mux.HandleFunc("POST /n/{ns}/settings", s.requireUser(s.handleNamespaceSettings))
@@ -109,6 +111,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /r/{repo...}", s.handleRepository)
 	mux.HandleFunc("POST /repo/description", s.requireUser(s.handleRepoDescription))
 	mux.HandleFunc("POST /repo/delete-tag", s.requireUser(s.handleDeleteTag))
+	mux.HandleFunc("POST /repo/unlisted", s.requireUser(s.handleRepoUnlisted))
 
 	mux.HandleFunc("GET /webhooks/{id}", s.requireUser(s.handleWebhookForm))
 	mux.HandleFunc("POST /webhooks/{id}", s.requireUser(s.handleWebhookSave))

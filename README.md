@@ -22,12 +22,18 @@ and delivers webhooks.
 - **Browsing filtered by access.** Anonymous visitors see public
   namespaces, logged-in users see what they can pull. Tag detail shows
   platforms, sizes, labels and config read from the registry.
+  Namespaces and repositories can be marked *unlisted*: they still work
+  by direct link and `docker pull`, as their visibility allows, but are
+  left out of browsing and search for anyone outside the owning team.
+  Outsiders also don't see team names, who pushed what, or empty
+  namespaces.
 - **App tokens** for `docker login`. Portus app tokens and passwords
   migrate unchanged, since both are bcrypt.
-- **OIDC login** (e.g. authentik). It can link to existing accounts by
-  username or verified email, create accounts on first login, and grant
-  admin from an entitlement or group claim. Docker still logs in with a
-  password or app token.
+- **OIDC login** (e.g. authentik). Users can link their identity from
+  their profile, or it can be linked automatically by username or email.
+  It can also create accounts on first login, and grant admin from an
+  entitlement or group claim. Docker still logs in with a password or app
+  token.
 - **Brute-force protection.** Failed logins are counted per client IP, and
   an IP that fails too often is locked out, for longer each time it happens
   again. Credential checks are also rate limited per IP. Admins can see and
@@ -164,6 +170,7 @@ REGISTRY_NOTIFICATIONS_ENDPOINTS: [{name: regauth, url: http://regauth:8080/v2/w
 | `REGAUTH_LISTEN` | `:8080` | |
 | `REGAUTH_BASE_URL` | `http://localhost:8080` | Public URL of the UI. Cookies are `Secure` when it's https. |
 | `REGAUTH_REGISTRY_HOST` | host of base URL | Hostname shown in pull commands |
+| `REGAUTH_SITE_NAME` | `Registry` | Name in the page header and titles |
 | `REGAUTH_SERVICE` / `REGAUTH_ISSUER` | registry host | Must match the registry's token `service`/`issuer` |
 | `REGAUTH_DATA_DIR` | `./data` (`/data` in the image) | SQLite DB and generated key pair |
 | `REGAUTH_DB` | `$DATA_DIR/regauth.db` | |
@@ -187,7 +194,8 @@ REGISTRY_NOTIFICATIONS_ENDPOINTS: [{name: regauth, url: http://regauth:8080/v2/w
 | `REGAUTH_OIDC_NAME` | `SSO` | Login button label |
 | `REGAUTH_OIDC_SCOPES` | `openid profile email` | |
 | `REGAUTH_OIDC_LINK_BY_USERNAME` | `true` | Link to an existing user with the same `preferred_username` |
-| `REGAUTH_OIDC_LINK_BY_EMAIL` | `false` | Link by verified email |
+| `REGAUTH_OIDC_LINK_BY_EMAIL` | `false` | Link to an existing user with the same email |
+| `REGAUTH_OIDC_REQUIRE_VERIFIED_EMAIL` | `true` | Only link by email when the provider says it's verified (`email_verified`) |
 | `REGAUTH_OIDC_AUTO_CREATE` | `false` | Create unknown users on first login |
 | `REGAUTH_OIDC_ADMIN_VALUE` | unset | Grant admin when the admin claim contains this value, revoke it otherwise (checked at each login) |
 | `REGAUTH_OIDC_ADMIN_CLAIM` | `entitlements` | Claim to look in. With `entitlements` (authentik's application entitlements), that scope is requested automatically. |

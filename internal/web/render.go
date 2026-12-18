@@ -19,6 +19,7 @@ import (
 
 type pageData struct {
 	Title   string
+	Theme   string // "", "light" or "dark"
 	User    *store.User
 	Flash   string
 	Cfg     pageCfg
@@ -28,6 +29,7 @@ type pageData struct {
 }
 
 type pageCfg struct {
+	SiteName     string
 	RegistryHost string
 	OIDCEnabled  bool
 	OIDCName     string
@@ -43,7 +45,12 @@ func (s *Server) parseTemplates() error {
 		"nulltime":   func(t sql.NullTime) time.Time { return t.Time },
 		"prettyjson": prettyJSON,
 		"join":       strings.Join,
-		"eq_s":       func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
+		"envpair": func(kv string) []string {
+			k, v, _ := strings.Cut(kv, "=")
+			return []string{k, v}
+		},
+		"jsonhl": highlightJSON,
+		"eq_s":   func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
 		"dict": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {
@@ -85,7 +92,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title stri
 		Title: title,
 		User:  currentUser(r),
 		Flash: s.popFlash(w, r),
+		Theme: themeFrom(r),
 		Cfg: pageCfg{
+			SiteName:     s.Cfg.SiteName,
 			RegistryHost: s.Cfg.RegistryHost,
 			OIDCEnabled:  s.Cfg.OIDC.Enabled(),
 			OIDCName:     s.Cfg.OIDC.Name,
@@ -169,4 +178,84 @@ func prettyJSON(s string) string {
 		return s
 	}
 	return buf.String()
+}
+
+const themeCookie = "regauth_theme"
+
+func themeFrom(r *http.Request) string {
+	if c, err := r.Cookie(themeCookie); err == nil && (c.Value == "light" || c.Value == "dark") {
+		return c.Value
+	}
+	return ""
+}
+
+func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
+	switch t := r.FormValue("theme"); t {
+	case "light", "dark":
+		http.SetCookie(w, &http.Cookie{Name: themeCookie, Value: t, Path: "/", MaxAge: 365 * 24 * 3600, Secure: s.Cfg.SecureCookies(), SameSite: http.SameSiteLaxMode})
+	default:
+		http.SetCookie(w, &http.Cookie{Name: themeCookie, Path: "/", MaxAge: -1})
+	}
+	http.Redirect(w, r, safeNext(r.FormValue("next")), http.StatusSeeOther)
+}
+
+// highlightJSON pretty-prints s and wraps tokens in spans for colouring. Input
+// that isn't JSON is returned escaped and unchanged.
+func highlightJSON(s string) template.HTML {
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, []byte(s), "", "  "); err != nil {
+		return template.HTML(template.HTMLEscapeString(s))
+	}
+	src := buf.String()
+	var out strings.Builder
+	span := func(class, text string) {
+		out.WriteString(`<span class="` + class + `">`)
+		out.WriteString(template.HTMLEscapeString(text))
+		out.WriteString(`</span>`)
+	}
+	for i := 0; i < len(src); {
+		c := src[i]
+		switch {
+		case c == '"':
+			j := i + 1
+			for j < len(src) && src[j] != '"' {
+				if src[j] == '\\' {
+					j++
+				}
+				j++
+			}
+			j++ // closing quote
+			if j > len(src) {
+				j = len(src)
+			}
+			// A string followed by a colon is an object key.
+			k := j
+			for k < len(src) && (src[k] == ' ' || src[k] == '\n') {
+				k++
+			}
+			class := "j-str"
+			if k < len(src) && src[k] == ':' {
+				class = "j-key"
+			}
+			span(class, src[i:j])
+			i = j
+		case c == '-' || (c >= '0' && c <= '9'):
+			j := i + 1
+			for j < len(src) && strings.IndexByte("0123456789.eE+-", src[j]) >= 0 {
+				j++
+			}
+			span("j-num", src[i:j])
+			i = j
+		case strings.HasPrefix(src[i:], "true"), strings.HasPrefix(src[i:], "null"):
+			span("j-lit", src[i:i+4])
+			i += 4
+		case strings.HasPrefix(src[i:], "false"):
+			span("j-lit", src[i:i+5])
+			i += 5
+		default:
+			out.WriteString(template.HTMLEscapeString(string(c)))
+			i++
+		}
+	}
+	return template.HTML(out.String())
 }

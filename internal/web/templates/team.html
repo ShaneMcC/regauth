@@ -37,9 +37,12 @@
 
   {{if .D.CanManage}}
   <h3>Add member</h3>
+  {{if .D.Users}}
   <form method="post" action="/teams/{{$t.ID}}/members" class="row">
-    <input name="username" list="userlist" placeholder="username" required>
-    <datalist id="userlist">{{range .D.Users}}<option value="{{.Username}}">{{end}}</datalist>
+    <select name="username" required>
+      <option value="" disabled selected>Choose a user…</option>
+      {{range .D.Users}}<option value="{{.Username}}">{{.Username}}{{with .DisplayName}} ({{.}}){{end}}{{if .Bot}} · bot{{end}}</option>{{end}}
+    </select>
     <select name="role">
       <option value="viewer">viewer</option>
       <option value="contributor" selected>contributor</option>
@@ -47,6 +50,7 @@
     </select>
     <button>Add</button>
   </form>
+  {{else}}<p class="muted">Everyone is already a member.</p>{{end}}
   {{end}}
 </section>
 

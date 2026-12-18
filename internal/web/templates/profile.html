@@ -12,7 +12,16 @@
     <label>Email <input type="email" name="email" value="{{.User.Email}}"></label>
     <div><button class="primary">Save</button></div>
   </form>
-  {{if .User.OIDCSubject.Valid}}<p class="muted small">Linked to {{.Cfg.OIDCName}} single sign-on.</p>{{end}}
+  {{if .Cfg.OIDCEnabled}}
+  <h3>{{.Cfg.OIDCName}}</h3>
+  {{if .User.OIDCSubject.Valid}}
+    <p class="muted small">Your account is linked: you can log in with {{.Cfg.OIDCName}}.</p>
+    <form method="post" action="/auth/oidc/unlink" class="inline"><button class="small" data-confirm="Unlink {{.Cfg.OIDCName}}? You'll need your password to log in.">Unlink</button></form>
+  {{else}}
+    <p class="muted small">Link your {{.Cfg.OIDCName}} account to log in with it.</p>
+    <a class="button small" href="/auth/oidc?link=1">Link {{.Cfg.OIDCName}}</a>
+  {{end}}
+  {{end}}
 </section>
 
 <section class="card">
