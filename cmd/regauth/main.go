@@ -124,10 +124,10 @@ func serve() error {
 	health := registry.NewHealth()
 	syncer := &registry.Syncer{Store: st, Client: regClient, Health: health}
 	srv := &web.Server{
-		Cfg:        cfg,
-		Store:      st,
-		Auth:       authn,
-		Policy:     policy,
+		Cfg:    cfg,
+		Store:  st,
+		Auth:   authn,
+		Policy: policy,
 		Tokens: &auth.TokenHandler{Auth: authn, Policy: policy, Issuer: issuer, Store: st, TrustedProxies: cfg.TrustedProxies,
 			// While the registry looks like it's on the wrong storage, only
 			// allow pulls so nothing gets pushed into it (or deleted from it).
