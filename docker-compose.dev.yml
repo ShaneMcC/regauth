@@ -9,6 +9,8 @@
 
 services:
   regauth:
+    # Not the base file's image name, or the dev build would be tagged as it.
+    image: regauth:dev
     build:
       context: .
       target: dev
