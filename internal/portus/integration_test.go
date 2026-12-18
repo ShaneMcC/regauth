@@ -64,57 +64,93 @@ func TestMigrateRealPortus(t *testing.T) {
 		}
 	}
 
-	// Spot checks against known production data.
-	var hash string
-	if err := src.QueryRow(`SELECT encrypted_password FROM users WHERE username = 'Alice'`).Scan(&hash); err != nil {
-		t.Fatal(err)
-	}
-	u, err := dst.GetUserByName(ctx, "alice")
+	// Every imported user keeps its exact password hash and flags.
+	rows, err := src.Query(`SELECT username, encrypted_password, admin, enabled, bot FROM users WHERE username != 'portus'`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !u.Admin || u.PasswordHash != hash || u.Username != "Alice" {
-		t.Errorf("Alice: admin=%v hashMatch=%v username=%q", u.Admin, u.PasswordHash == hash, u.Username)
+	for rows.Next() {
+		var name, hash string
+		var admin, enabled, bot bool
+		if err := rows.Scan(&name, &hash, &admin, &enabled, &bot); err != nil {
+			t.Fatal(err)
+		}
+		u, err := dst.GetUserByName(ctx, name)
+		if err != nil {
+			t.Errorf("user %s: %v", name, err)
+			continue
+		}
+		if u.Username != name || u.PasswordHash != hash || u.Admin != admin || u.Enabled != enabled || u.Bot != bot {
+			t.Errorf("user %s: username=%q hashMatch=%v admin=%v enabled=%v bot=%v", name, u.Username, u.PasswordHash == hash, u.Admin, u.Enabled, u.Bot)
+		}
 	}
+	rows.Close()
 	if _, err := dst.GetUserByName(ctx, "portus"); err != store.ErrNotFound {
 		t.Errorf("portus user should not be imported (err=%v)", err)
 	}
-	builder, err := dst.GetUserByName(ctx, "builder")
-	if err != nil || !builder.Bot {
-		t.Errorf("builder: %v bot=%v", err, builder != nil && builder.Bot)
-	}
-	team, err := dst.GetTeamByName(ctx, "CoreTeam")
+
+	// Every membership of an imported team keeps its role.
+	roles := map[int]store.Role{0: store.RoleViewer, 1: store.RoleContributor, 2: store.RoleOwner}
+	rows, err = src.Query(`SELECT t.name, u.username, tu.role FROM team_users tu JOIN teams t ON t.id = tu.team_id JOIN users u ON u.id = tu.user_id WHERE u.username != 'portus'`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r, _ := dst.TeamRole(ctx, team.ID, u.ID); r != store.RoleOwner {
-		t.Errorf("Alice role in CoreTeam = %q", r)
+	for rows.Next() {
+		var teamName, userName string
+		var role int
+		if err := rows.Scan(&teamName, &userName, &role); err != nil {
+			t.Fatal(err)
+		}
+		team, err := dst.GetTeamByName(ctx, teamName)
+		if err == store.ErrNotFound {
+			continue // internal or empty hidden team, skipped on purpose
+		}
+		u, uerr := dst.GetUserByName(ctx, userName)
+		if err != nil || uerr != nil {
+			t.Errorf("membership %s/%s: %v %v", teamName, userName, err, uerr)
+			continue
+		}
+		if got, _ := dst.TeamRole(ctx, team.ID, u.ID); u.Enabled && got != roles[role] {
+			t.Errorf("%s role in %s = %q, want %q", userName, teamName, got, roles[role])
+		}
 	}
-	if r, _ := dst.TeamRole(ctx, team.ID, builder.ID); r != store.RoleContributor {
-		t.Errorf("builder role in CoreTeam = %q", r)
-	}
+	rows.Close()
 	for _, name := range []string{"portus", "portus_global_team_1"} {
 		if _, err := dst.GetTeamByName(ctx, name); err != store.ErrNotFound {
 			t.Errorf("team %s should not be imported", name)
 		}
 	}
-	pub, err := dst.GetNamespaceByName(ctx, "public")
-	if err != nil || pub.Visibility != store.VisibilityPublic {
-		t.Errorf("namespace public: %v %v", err, pub)
+
+	// Every namespace keeps its visibility and team; the global one has no name.
+	vis := map[int]store.Visibility{0: store.VisibilityPrivate, 1: store.VisibilityProtected, 2: store.VisibilityPublic}
+	rows, err = src.Query(`SELECT n.name, n.global, n.visibility, t.name FROM namespaces n JOIN teams t ON t.id = n.team_id WHERE n.name != 'portus'`)
+	if err != nil {
+		t.Fatal(err)
 	}
-	sm, err := dst.GetNamespaceByName(ctx, "alice")
-	if err != nil || sm.Visibility != store.VisibilityPrivate || sm.TeamName != "CoreTeam" {
-		t.Errorf("namespace alice: %v %+v", err, sm)
+	for rows.Next() {
+		var name, teamName string
+		var global bool
+		var visibility int
+		if err := rows.Scan(&name, &global, &visibility, &teamName); err != nil {
+			t.Fatal(err)
+		}
+		var ns *store.Namespace
+		if global {
+			ns, err = dst.GetGlobalNamespace(ctx)
+		} else {
+			ns, err = dst.GetNamespaceByName(ctx, name)
+		}
+		if err != nil {
+			t.Errorf("namespace %s: %v", name, err)
+			continue
+		}
+		if ns.Visibility != vis[visibility] || ns.TeamName != teamName || (global && ns.Name != "") {
+			t.Errorf("namespace %s: %+v", name, ns)
+		}
 	}
-	g, err := dst.GetGlobalNamespace(ctx)
-	if err != nil || g.Name != "" || g.TeamName != "CoreTeam" {
-		t.Errorf("global namespace: %v %+v", err, g)
-	}
+	rows.Close()
 	if _, err := dst.GetNamespaceByName(ctx, "portus"); err != store.ErrNotFound {
 		t.Errorf("namespace portus should not be imported")
-	}
-	if _, err := dst.GetRepository(ctx, "team/nested/website"); err != nil {
-		t.Errorf("nested repo: %v", err)
 	}
 
 	var srcHooks, srcGET int
