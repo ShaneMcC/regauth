@@ -70,12 +70,12 @@
 {{/* deliveryTable takes Rows, and HideHook when every row is for the same webhook. */}}
 {{define "deliveryTable"}}
 {{if .Rows}}
-<div class="scroll">
+<div class="scroll" id="deliveries">
 <table class="deliveries">
   <thead><tr><th>#</th><th>When</th>{{if not .HideHook}}<th>Webhook</th>{{end}}<th>Event</th><th class="num">Attempt</th><th>State</th><th class="num">HTTP</th><th class="num">Time</th></tr></thead>
   <tbody>
   {{range .Rows}}
-    <tr class="row-{{.State}}">
+    <tr class="row-{{.State}}" data-href="/deliveries/{{.ID}}">
       <td><a href="/deliveries/{{.ID}}">#{{.ID}}</a></td>
       <td class="when"><span class="ts">{{time .CreatedAt}}</span> <span class="muted">{{ago .CreatedAt}}</span></td>
       {{if not $.HideHook}}<td>{{.WebhookName}}</td>{{end}}

@@ -1,7 +1,7 @@
 {{define "content"}}
 {{$d := .D.D}}{{$ns := .D.NS}}{{$h := .D.Hook}}
 <nav class="crumbs"><a href="/">Explore</a> / <a href="/n/{{$ns.Slug}}">{{$ns.DisplayName}}</a> / <a href="/n/{{$ns.Slug}}/webhooks">Webhooks</a> / <a href="/webhooks/{{$h.ID}}">{{$h.Name}}</a> / <span>#{{$d.ID}}</span></nav>
-<div class="pagehead">
+<div class="pagehead"{{if or (eq $d.State "pending") (eq $d.State "sending")}} data-reload-pending{{end}}>
   <h1>Delivery #{{$d.ID}} {{template "state" $d.State}}</h1>
   <form method="post" action="/deliveries/{{$d.ID}}/redeliver" class="inline">
     <button class="primary">Redeliver</button>

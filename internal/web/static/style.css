@@ -409,6 +409,7 @@ small { font-size: .86rem; }
 .badge-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .http-ok { color: var(--ok); }
 .http-bad { color: var(--bad); }
+tr[data-href] { cursor: pointer; }
 tr.untagged td { color: var(--muted); }
 tr.untagged td > a, tr.untagged .badge { opacity: .7; }
 .rowactions { white-space: nowrap; }

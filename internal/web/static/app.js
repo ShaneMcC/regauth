@@ -37,11 +37,41 @@
       palette.open();
       return;
     }
+    // Rows with data-href open on click, unless the click was on a control
+    // or finished a text selection.
+    var row = e.target.closest("tr[data-href]");
+    if (row && !e.target.closest("a, button, input, label, select, textarea") && !window.getSelection().toString()) {
+      if (e.ctrlKey || e.metaKey) window.open(row.getAttribute("data-href"), "_blank");
+      else window.location.href = row.getAttribute("data-href");
+      return;
+    }
     // <details> menus stay open until toggled; close them on outside clicks.
     document.querySelectorAll("details.menu[open]").forEach(function (d) {
       if (!d.contains(e.target)) d.removeAttribute("open");
     });
   });
+
+  // Delivery tables refresh in place while anything in them is pending or
+  // sending; a pending delivery's own page reloads until it settles.
+  (function () {
+    var busy = "#deliveries .row-pending, #deliveries .row-sending";
+    if (document.querySelector("[data-reload-pending]")) {
+      setInterval(function () { if (!document.hidden) location.reload(); }, 5000);
+    }
+    if (!document.querySelector(busy)) return;
+    var timer = setInterval(function () {
+      if (document.hidden) return;
+      fetch(location.href, { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+        .then(function (html) {
+          var fresh = new DOMParser().parseFromString(html, "text/html").getElementById("deliveries");
+          var cur = document.getElementById("deliveries");
+          if (fresh && cur) cur.replaceWith(fresh);
+          if (!document.querySelector(busy)) clearInterval(timer);
+        })
+        .catch(function () { clearInterval(timer); });
+    }, 5000);
+  })();
 
   var isMac = /Mac|iPhone|iPad/.test(navigator.platform);
   if (isMac) {
