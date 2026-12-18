@@ -23,6 +23,12 @@ type Dispatcher struct {
 	Store   *store.Store
 	Workers int
 	Client  *http.Client
+	// ForbiddenHosts are names or addresses webhooks may not connect to: the
+	// registry, whose debug listener would answer, and whose responses a
+	// namespace owner could then read on the delivery page. Names are
+	// resolved on every connection, so a container's new address is caught.
+	// Only applies to the default Client.
+	ForbiddenHosts []string
 	// Backoff returns the delay before retry number n (n >= 1).
 	Backoff func(n int) time.Duration
 
@@ -34,7 +40,10 @@ func (d *Dispatcher) init() {
 	d.once.Do(func() {
 		d.wake = make(chan struct{}, 1)
 		if d.Client == nil {
+			transport := http.DefaultTransport.(*http.Transport).Clone()
+			transport.DialContext = d.dial
 			d.Client = &http.Client{
+				Transport: transport,
 				// Portus used a 60s timeout; keep it so slow deploy hooks behave the same.
 				Timeout: 60 * time.Second,
 				CheckRedirect: func(req *http.Request, via []*http.Request) error {

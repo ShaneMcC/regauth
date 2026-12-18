@@ -175,6 +175,8 @@ func (s *Server) handleWebhookSave(w http.ResponseWriter, r *http.Request) {
 		msg = "Attempts must be between 1 and 10."
 	case herr != nil:
 		msg = herr.Error()
+	case s.Dispatcher.CheckURL(r.Context(), hook.URL) != nil:
+		msg = "Webhooks can't point at the registry."
 	}
 	if msg != "" {
 		w.WriteHeader(http.StatusBadRequest)

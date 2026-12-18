@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -233,5 +235,44 @@ func TestRedeliverCreatesNewRow(t *testing.T) {
 	ds, _ := st.ListDeliveries(ctx, store.DeliveryFilter{WebhookID: h.ID})
 	if len(ds) != 3 {
 		t.Fatalf("got %d rows, want 3", len(ds))
+	}
+}
+
+func TestDispatcherRefusesRegistry(t *testing.T) {
+	ctx := context.Background()
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
+	defer srv.Close()
+	_, port, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+
+	// The test server stands in for the registry, reached by name or address.
+	d := &Dispatcher{ForbiddenHosts: []string{"127.0.0.1"}}
+	d.init()
+	for _, u := range []string{srv.URL, "http://localhost:" + port + "/x"} {
+		del := &store.Delivery{}
+		d.send(ctx, &store.Webhook{URL: u, Method: "POST", ContentType: "application/json"}, del)
+		// localhost may also resolve to ::1, whose (refused) attempt can be the
+		// error reported, so only the direct address is checked for ours.
+		if del.State != store.DeliveryFailed || (u == srv.URL && !strings.Contains(del.Error, ErrForbiddenDestination.Error())) {
+			t.Errorf("%s: state %s, error %q", u, del.State, del.Error)
+		}
+		if err := d.CheckURL(ctx, u); err == nil {
+			t.Errorf("CheckURL(%s) allowed", u)
+		}
+	}
+	if n := hits.Load(); n != 0 {
+		t.Errorf("forbidden destination received %d requests", n)
+	}
+	if err := d.CheckURL(ctx, "http://192.0.2.1/hook"); err != nil {
+		t.Errorf("unrelated destination refused: %v", err)
+	}
+
+	// Anything else is delivered as normal.
+	ok := &Dispatcher{ForbiddenHosts: []string{"192.0.2.1"}}
+	ok.init()
+	del := &store.Delivery{}
+	ok.send(ctx, &store.Webhook{URL: srv.URL, Method: "POST", ContentType: "application/json"}, del)
+	if del.State != store.DeliverySuccess {
+		t.Errorf("allowed destination: state %s, error %q", del.State, del.Error)
 	}
 }

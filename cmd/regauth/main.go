@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -116,6 +117,9 @@ func serve() error {
 	authn := &auth.Authenticator{Store: st, Limiter: limiter, CacheTTL: cfg.Limits.CacheTTL}
 	policy := &auth.Policy{Store: st}
 	dispatcher := &hooks.Dispatcher{Store: st, Workers: cfg.DeliveryWorkers}
+	if u, err := url.Parse(cfg.RegistryURL); err == nil && u.Hostname() != "" {
+		dispatcher.ForbiddenHosts = []string{u.Hostname()}
+	}
 	regClient := registry.New(cfg.RegistryURL, issuer)
 	health := registry.NewHealth()
 	syncer := &registry.Syncer{Store: st, Client: regClient, Health: health}

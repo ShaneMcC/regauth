@@ -225,6 +225,9 @@ In a container, run them as `docker compose exec regauth regauth <command>`.
 - Webhooks fire for manifest pushes, both tagged and untagged (the
   per-platform manifests of a multi-arch push have no tag), and for deletes,
   as in Portus. Set *tagged only* on a webhook to skip untagged pushes.
+- Webhooks can't point at the registry (the host in `REGAUTH_REGISTRY_URL`),
+  by name or address. Namespace owners can read delivery responses, and the
+  registry's debug listener answers without a token.
 - A failed delivery is retried on connection errors, 5xx, 408 and 429,
   after 30s, 2m, 8m and so on, up to the webhook's attempt limit (default 3).
   A 4xx response is not retried.
