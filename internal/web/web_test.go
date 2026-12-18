@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,6 +26,7 @@ type fixture struct {
 	srv     *httptest.Server
 	st      *store.Store
 	health  *registry.Health
+	reg     *registry.Client
 	hookID  int64
 	delID   int64
 	teamID  int64
@@ -64,7 +66,7 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 
-	f := &fixture{st: st, health: health}
+	f := &fixture{st: st, health: health, reg: reg}
 	hash, _ := auth.HashPassword("password123")
 	admin := &store.User{Username: "Admin", Email: "admin@example.com", PasswordHash: hash, Admin: true, Enabled: true}
 	user := &store.User{Username: "alice", Email: "alice@example.com", PasswordHash: hash, Enabled: true}
@@ -318,5 +320,49 @@ func TestPasswordChangeLogsOutOtherSessions(t *testing.T) {
 	}
 	if st, _ := get(t, elsewhere, f.srv.URL+"/profile"); st != http.StatusSeeOther {
 		t.Errorf("other session still valid: %d", st)
+	}
+}
+
+// Only admins may create a namespace that would adopt existing registry
+// content.
+func TestNamespaceCreateRefusesExistingContent(t *testing.T) {
+	f := newFixture(t)
+	var down atomic.Bool
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		if r.URL.Path == "/v2/_catalog" {
+			fmt.Fprint(w, `{"repositories":["taken/app","takenother/x"]}`)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer fake.Close()
+	f.reg.BaseURL = fake.URL
+
+	create := func(c *http.Client, name string) (int, string) {
+		t.Helper()
+		resp, err := c.PostForm(f.srv.URL+"/namespaces", url.Values{"name": {name}, "team_id": {fmt.Sprint(f.teamID)}, "visibility": {"private"}})
+		must(t, err)
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	alice, admin := f.client(t, "alice"), f.client(t, "admin")
+	if st, body := create(alice, "taken"); st != 400 || !strings.Contains(body, "administrator") {
+		t.Errorf("team owner claimed existing content: %d", st)
+	}
+	if st, _ := create(alice, "fresh"); st != http.StatusSeeOther {
+		t.Errorf("team owner creating an empty namespace: %d", st)
+	}
+	if st, _ := create(admin, "taken"); st != http.StatusSeeOther {
+		t.Errorf("admin claiming existing content: %d", st)
+	}
+	// Fail closed when the registry can't be checked.
+	down.Store(true)
+	if st, body := create(alice, "another"); st != 400 || !strings.Contains(body, "check the registry") {
+		t.Errorf("team owner with registry down: %d", st)
 	}
 }

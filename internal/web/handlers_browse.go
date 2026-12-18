@@ -360,6 +360,23 @@ func (s *Server) handleNamespaceCreate(w http.ResponseWriter, r *http.Request) {
 		fail("A namespace with that name already exists.")
 		return
 	}
+	// Creating a namespace grants its team everything already in the registry
+	// under that name, so only admins may claim existing content.
+	if !currentUser(r).Admin {
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+		catalog, err := s.Registry.Catalog(ctx)
+		if err != nil {
+			fail("Couldn't check the registry for existing repositories under that name; try again later.")
+			return
+		}
+		for _, repo := range catalog {
+			if strings.HasPrefix(repo, name+"/") {
+				fail("The registry already has repositories under that name; ask an administrator to create the namespace.")
+				return
+			}
+		}
+	}
 	ns := &store.Namespace{Name: name, TeamID: teamID, Visibility: store.Visibility(vis), Description: strings.TrimSpace(r.FormValue("description"))}
 	if err := s.Store.CreateNamespace(r.Context(), ns); err != nil {
 		s.serverError(w, r, err)

@@ -232,7 +232,9 @@ In a container, run them as `docker compose exec regauth regauth <command>`.
   pointing at that digest. The UI lists those tags before you confirm. Blobs
   are only reclaimed when you run the registry's garbage collector.
 - Pushing requires the namespace to exist already, as in Portus. Create it
-  in the UI first.
+  in the UI first. Team owners can create namespaces for their teams, but
+  only admins can create one the registry already has repositories under,
+  since the namespace's team would get access to them.
 - **Registry health.** regauth checks the registry every 30 seconds. If it
   doesn't answer, browsing shows an error page. If it answers but looks
   wrong, regauth treats it as *faulty*. That means an empty catalog while
