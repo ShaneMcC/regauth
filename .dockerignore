@@ -1,0 +1,8 @@
+.git
+.github
+data
+deploy
+*.db
+*.db-*
+Dockerfile
+.dockerignore
