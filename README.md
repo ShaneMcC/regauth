@@ -21,7 +21,9 @@ and delivers webhooks.
   new delivery instead of overwriting the old one.
 - **Browsing filtered by access.** Anonymous visitors see public
   namespaces, logged-in users see what they can pull. Tag detail shows
-  platforms, sizes, labels and config read from the registry.
+  platforms, sizes, labels and config read from the registry. Ctrl+K (or
+  `/`) opens a quick search over the repositories, namespaces and pages
+  you can see.
   Namespaces and repositories can be marked *unlisted*: they still work
   by direct link and `docker pull`, as their visibility allows, but are
   left out of browsing and search for anyone outside the owning team.

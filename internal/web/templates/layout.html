@@ -17,6 +17,7 @@
       {{if .Admin}}<a href="/admin" class="{{if or (hasPrefix $.Path "/admin") (eq $.Path "/deliveries")}}active{{end}}">Admin</a>{{end}}
     {{end}}
     <span class="spacer"></span>
+    <a class="searchtrigger" href="/#search" data-palette title="Search (Ctrl+K)">{{template "i-search"}}<span>Search…</span><kbd data-modkey>Ctrl K</kbd></a>
     <form method="post" action="/theme" class="inline">
       <input type="hidden" name="next" value="{{.Path}}">
       <button class="iconbtn" name="theme" value="{{if eq .Theme "light"}}dark{{else if eq .Theme "dark"}}auto{{else}}light{{end}}" title="Theme: {{or .Theme "auto"}} (click to change)" aria-label="Theme: {{or .Theme "auto"}}">{{if eq .Theme "light"}}{{template "i-sun"}}{{else if eq .Theme "dark"}}{{template "i-moon"}}{{else}}{{template "i-auto"}}{{end}}</button>
@@ -55,6 +56,7 @@
 {{end}}
 
 {{define "i-brand"}}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>{{end}}
+{{define "i-search"}}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>{{end}}
 {{define "i-sun"}}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>{{end}}
 {{define "i-moon"}}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>{{end}}
 {{define "i-auto"}}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>{{end}}

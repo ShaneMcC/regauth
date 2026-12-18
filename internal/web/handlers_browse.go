@@ -2,10 +2,13 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -65,40 +68,63 @@ func insider(u *store.User, member map[int64]bool, ns *store.Namespace) bool {
 	return u != nil && (u.Admin || member[ns.TeamID])
 }
 
-func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
+// browseScope is what a user may see when browsing: listed namespaces they
+// can pull, and which repositories in them are shown.
+type browseScope struct {
+	u      *store.User
+	member map[int64]bool
+	nss    []*store.Namespace
+	byID   map[int64]*store.Namespace
+}
+
+func (s *Server) browseScope(r *http.Request) (*browseScope, error) {
 	u := currentUser(r)
 	all, err := s.Store.ListNamespaces(r.Context(), store.NamespaceFilter{User: u})
+	if err != nil {
+		return nil, err
+	}
+	b := &browseScope{u: u, member: s.memberTeams(r), byID: map[int64]*store.Namespace{}}
+	for _, n := range all {
+		if !b.insider(n) && n.Unlisted {
+			continue
+		}
+		b.nss = append(b.nss, n)
+		b.byID[n.ID] = n
+	}
+	return b, nil
+}
+
+func (b *browseScope) insider(ns *store.Namespace) bool { return insider(b.u, b.member, ns) }
+
+// shown reports whether a namespace appears in listings. Outsiders only see
+// namespaces that have something in them.
+func (b *browseScope) shown(ns *store.Namespace) bool { return b.insider(ns) || ns.RepoCount > 0 }
+
+func (b *browseScope) visible(repo *store.Repository) bool {
+	ns := b.byID[repo.NamespaceID]
+	return ns != nil && (!repo.Unlisted || b.insider(ns))
+}
+
+func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
+	b, err := s.browseScope(r)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	member := s.memberTeams(r)
-	// Outsiders only see listed namespaces that have something in them.
 	var nss, mine []*store.Namespace
-	ids := make([]int64, 0, len(all))
-	byID := map[int64]*store.Namespace{}
-	for _, n := range all {
-		in := insider(u, member, n)
-		if !in && n.Unlisted {
-			continue
-		}
+	ids := make([]int64, 0, len(b.nss))
+	for _, n := range b.nss {
 		ids = append(ids, n.ID)
-		byID[n.ID] = n
-		if !in {
-			n.TeamName = ""
-		}
-		if in || n.RepoCount > 0 {
+		if b.shown(n) {
 			nss = append(nss, n)
 		}
-		if member[n.TeamID] {
+		if b.member[n.TeamID] {
 			mine = append(mine, n)
 		}
+		if !b.insider(n) {
+			n.TeamName = ""
+		}
 	}
-	visible := func(repo *store.Repository) bool {
-		ns := byID[repo.NamespaceID]
-		return ns != nil && (!repo.Unlisted || insider(u, member, ns))
-	}
-
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	var repos []*store.Repository
 	if q != "" {
@@ -108,7 +134,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, repo := range all {
-			if visible(repo) && strings.Contains(strings.ToLower(repo.Name), strings.ToLower(q)) {
+			if b.visible(repo) && strings.Contains(strings.ToLower(repo.Name), strings.ToLower(q)) {
 				repos = append(repos, repo)
 			}
 		}
@@ -119,14 +145,68 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, repo := range recent {
-			if visible(repo) && len(repos) < 15 {
+			if b.visible(repo) && len(repos) < 15 {
 				repos = append(repos, repo)
 			}
 		}
 	}
 	s.render(w, r, "home", "", map[string]any{
-		"Namespaces": nss, "Mine": mine, "Repos": repos, "Query": q, "ByID": byID,
+		"Namespaces": nss, "Mine": mine, "Repos": repos, "Query": q, "ByID": b.byID,
 	})
+}
+
+type searchItem struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	Hint  string `json:"hint,omitempty"`
+	URL   string `json:"url"`
+}
+
+// handleSearchIndex lists everything the user can jump to, for the command
+// palette. It's filtered by the same rules as browsing.
+func (s *Server) handleSearchIndex(w http.ResponseWriter, r *http.Request) {
+	b, err := s.browseScope(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	items := []searchItem{{Kind: "page", Label: "Explore", URL: "/"}}
+	if u := b.u; u != nil {
+		items = append(items,
+			searchItem{Kind: "page", Label: "Teams", URL: "/teams"},
+			searchItem{Kind: "page", Label: "Your account", Hint: "profile, password, tokens", URL: "/profile"},
+			searchItem{Kind: "page", Label: "New namespace", URL: "/namespaces/new"},
+		)
+		if u.Admin {
+			items = append(items,
+				searchItem{Kind: "page", Label: "Admin overview", URL: "/admin"},
+				searchItem{Kind: "page", Label: "Users", Hint: "admin", URL: "/admin/users"},
+				searchItem{Kind: "page", Label: "Registry events", Hint: "admin", URL: "/admin/events"},
+				searchItem{Kind: "page", Label: "Webhook deliveries", Hint: "admin", URL: "/deliveries"},
+				searchItem{Kind: "page", Label: "Failed deliveries", Hint: "admin", URL: "/deliveries?state=failed"},
+			)
+		}
+	} else {
+		items = append(items, searchItem{Kind: "page", Label: "Log in", URL: "/login"})
+	}
+	for _, n := range b.nss {
+		if b.shown(n) {
+			items = append(items, searchItem{Kind: "namespace", Label: n.DisplayName(), Hint: string(n.Visibility), URL: "/n/" + n.Slug()})
+		}
+	}
+	repos, err := s.Store.RecentRepositories(r.Context(), slices.Collect(maps.Keys(b.byID)), -1)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	for _, repo := range repos {
+		if b.visible(repo) {
+			items = append(items, searchItem{Kind: "repo", Label: repo.Name, Hint: ago(repo.UpdatedAt), URL: "/r/" + repo.Name})
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_ = json.NewEncoder(w).Encode(items)
 }
 
 func (s *Server) handleNamespace(w http.ResponseWriter, r *http.Request) {

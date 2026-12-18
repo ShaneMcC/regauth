@@ -49,6 +49,15 @@ func TestOutsidersDontSeeInternals(t *testing.T) {
 		if _, s := get(t, who.c, f.srv.URL+"/?q=unlisted"); strings.Contains(s, "pub/unlistedrepo") {
 			t.Errorf("%s: search shows unlisted repo", who.name)
 		}
+		_, idx := get(t, who.c, f.srv.URL+"/search.json")
+		for _, bad := range []string{"emptyns", "hiddenns", "unlistedrepo", "/admin"} {
+			if strings.Contains(idx, bad) {
+				t.Errorf("%s: search index shows %q", who.name, bad)
+			}
+		}
+		if !strings.Contains(idx, `"/r/pub/web"`) {
+			t.Errorf("%s: search index missing pub/web", who.name)
+		}
 		if _, s := get(t, who.c, f.srv.URL+"/n/pub"); strings.Contains(s, "unlistedrepo") || strings.Contains(s, teamA.Name) {
 			t.Errorf("%s: namespace page shows unlisted repo or team", who.name)
 		}
@@ -69,6 +78,12 @@ func TestOutsidersDontSeeInternals(t *testing.T) {
 	for _, want := range []string{"emptyns", "hiddenns", teamA.Name} {
 		if !strings.Contains(home, want) {
 			t.Errorf("admin: home page missing %q", want)
+		}
+	}
+	_, idx := get(t, admin, f.srv.URL+"/search.json")
+	for _, want := range []string{"emptyns", "hiddenns", "pub/unlistedrepo", "/admin/users"} {
+		if !strings.Contains(idx, want) {
+			t.Errorf("admin: search index missing %q", want)
 		}
 	}
 	if _, s := get(t, admin, f.srv.URL+"/r/pub/web"); !strings.Contains(s, "Pushed by") {

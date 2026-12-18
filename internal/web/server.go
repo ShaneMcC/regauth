@@ -90,6 +90,7 @@ func (s *Server) Handler() http.Handler {
 
 	// UI.
 	mux.HandleFunc("GET /{$}", s.handleHome)
+	mux.HandleFunc("GET /search.json", s.handleSearchIndex)
 	mux.HandleFunc("GET /login", s.handleLoginForm)
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("POST /logout", s.handleLogout)
