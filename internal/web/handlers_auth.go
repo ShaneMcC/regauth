@@ -6,14 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
+	"github.com/ShaneMcC/regauth/internal/auth"
 	"github.com/ShaneMcC/regauth/internal/config"
 	"github.com/ShaneMcC/regauth/internal/store"
 )
@@ -36,12 +39,21 @@ func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	username := strings.TrimSpace(r.FormValue("username"))
 	next := safeNext(r.FormValue("next"))
-	u, err := s.Auth.CheckPassword(r.Context(), username, r.FormValue("password"))
+	ip := s.clientIP(r)
+	u, err := s.Auth.CheckPassword(r.Context(), ip, username, r.FormValue("password"))
+	if rl, ok := errors.AsType[*auth.RateLimitedError](err); ok {
+		slog.Warn("web login rate limited", "username", username, "client", ip, "retry_after", rl.RetryAfter)
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(rl.RetryAfter.Seconds()))))
+		w.WriteHeader(http.StatusTooManyRequests)
+		s.render(w, r, "login", "Log in", map[string]any{"Next": next, "Username": username,
+			"Error": "Too many failed attempts. Try again in " + rl.RetryAfter.Round(time.Second).String() + "."})
+		return
+	}
 	if err == nil && u.Bot {
 		err = errors.New("bot accounts cannot log in to the web interface")
 	}
 	if err != nil {
-		slog.Info("web login failed", "username", username, "remote", r.RemoteAddr)
+		slog.Info("web login failed", "username", username, "client", ip)
 		w.WriteHeader(http.StatusUnauthorized)
 		s.render(w, r, "login", "Log in", map[string]any{"Next": next, "Username": username, "Error": "Invalid username or password."})
 		return

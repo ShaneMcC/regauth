@@ -11,6 +11,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -301,16 +302,16 @@ func TestAuthenticatorCheck(t *testing.T) {
 	}
 
 	// Web login: password only, not app tokens.
-	if _, err := a.CheckPassword(ctx, "alice", "s3cret"); err != nil {
+	if _, err := a.CheckPassword(ctx, netip.Addr{}, "alice", "s3cret"); err != nil {
 		t.Errorf("CheckPassword: %v", err)
 	}
-	if _, err := a.CheckPassword(ctx, "alice", "portus-app-token"); err == nil {
+	if _, err := a.CheckPassword(ctx, netip.Addr{}, "alice", "portus-app-token"); err == nil {
 		t.Error("CheckPassword accepted an app token")
 	}
-	if _, err := a.CheckPassword(ctx, "disabled", "pw"); err == nil {
+	if _, err := a.CheckPassword(ctx, netip.Addr{}, "disabled", "pw"); err == nil {
 		t.Error("CheckPassword accepted disabled user")
 	}
-	if _, err := a.CheckPassword(ctx, "nobody", "pw"); err == nil {
+	if _, err := a.CheckPassword(ctx, netip.Addr{}, "nobody", "pw"); err == nil {
 		t.Error("CheckPassword accepted unknown user")
 	}
 }

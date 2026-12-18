@@ -39,9 +39,32 @@
     <dt>Sync interval</dt><dd>{{.D.Cfg.SyncInterval}}</dd>
     <dt>Notifications</dt><dd>{{if .D.NotifySecret}}authenticated{{else}}<span class="errtext">unauthenticated</span>{{end}}</dd>
     <dt>OIDC</dt><dd>{{if .Cfg.OIDCEnabled}}enabled ({{.D.Cfg.OIDC.Issuer}}){{else}}disabled{{end}}</dd>
+    {{with .D.Limits}}<dt>Login lockout</dt><dd>{{.MaxFailures}} failures in {{.Window}} locks an IP for {{.Lockout}} (doubling, max {{.MaxLockout}})</dd>{{end}}
   </dl>
 </section>
 </div>
+
+<section>
+  <h2>Failed logins by client</h2>
+  {{if .D.Clients}}
+  <div class="scroll">
+  <table class="compact">
+    <thead><tr><th>Client</th><th>Status</th><th>Recent failures</th><th>Lockouts</th><th>Last username</th><th>Last seen</th><th></th></tr></thead>
+    <tbody>
+    {{range .D.Clients}}
+    <tr>
+      <td class="mono">{{.Client}}</td>
+      <td>{{if .LockedUntil.IsZero}}<span class="muted">watching</span>{{else}}<span class="badge state-failed">locked</span> until {{time .LockedUntil}}{{end}}</td>
+      <td>{{.Failures}}</td><td>{{.Strikes}}</td><td>{{.LastUser}}</td>
+      <td title="{{time .LastSeen}}">{{ago .LastSeen}}</td>
+      <td><form method="post" action="/admin/unlock" class="inline"><input type="hidden" name="client" value="{{.Client}}"><button class="small">{{if .LockedUntil.IsZero}}Clear{{else}}Unlock{{end}}</button></form></td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else}}<p class="muted">No recent failed logins.</p>{{end}}
+</section>
 
 <section>
   <h2>Audit log</h2>

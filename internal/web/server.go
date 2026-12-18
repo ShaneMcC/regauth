@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -129,6 +130,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.handleAdmin))
 	mux.HandleFunc("POST /admin/sync", s.requireAdmin(s.handleSyncNow))
+	mux.HandleFunc("POST /admin/unlock", s.requireAdmin(s.handleUnlock))
 	mux.HandleFunc("GET /admin/events", s.requireAdmin(s.handleEvents))
 	mux.HandleFunc("GET /admin/users", s.requireAdmin(s.handleUsers))
 	mux.HandleFunc("POST /admin/users", s.requireAdmin(s.handleUserCreate))
@@ -281,6 +283,10 @@ func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	s.serverError(w, r, err)
+}
+
+func (s *Server) clientIP(r *http.Request) netip.Addr {
+	return auth.ClientIP(r, s.Cfg.TrustedProxies)
 }
 
 func pathID(r *http.Request, name string) int64 {

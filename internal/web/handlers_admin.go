@@ -213,7 +213,7 @@ func (s *Server) handleProfileUpdate(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if u.PasswordHash != "" {
-		if _, err := s.Auth.CheckPassword(r.Context(), u.Username, r.FormValue("current")); err != nil {
+		if _, err := s.Auth.CheckPassword(r.Context(), s.clientIP(r), u.Username, r.FormValue("current")); err != nil {
 			s.renderProfile(w, r, "", "Current password is incorrect.")
 			return
 		}
@@ -311,8 +311,19 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 	audit, _ := s.Store.ListAudit(r.Context(), 50)
 	s.render(w, r, "admin", "Admin", map[string]any{
 		"Stats": stats, "LastSync": lastSync, "SyncErr": syncErr, "Audit": audit,
+		"Clients": s.Auth.Limiter.List(), "Limits": s.Cfg.Limits,
 		"NotifySecret": s.Cfg.NotifySecret != "", "Cfg": s.Cfg,
 	})
+}
+
+func (s *Server) handleUnlock(w http.ResponseWriter, r *http.Request) {
+	client := r.FormValue("client")
+	if !s.Auth.Limiter.Unlock(client) {
+		s.redirect(w, r, "/admin", "No lockout found for "+client+".")
+		return
+	}
+	s.Store.Audit(r.Context(), currentUser(r).Username, "auth.unlock", client, "")
+	s.redirect(w, r, "/admin", "Unlocked "+client+".")
 }
 
 func (s *Server) handleSyncNow(w http.ResponseWriter, r *http.Request) {

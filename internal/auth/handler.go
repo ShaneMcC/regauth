@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
+	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +23,8 @@ type TokenHandler struct {
 	Policy *Policy
 	Issuer *Issuer
 	Store  *store.Store
+	// TrustedProxies may set X-Forwarded-For.
+	TrustedProxies []netip.Prefix
 }
 
 func (h *TokenHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -42,9 +47,15 @@ func (h *TokenHandler) serveGet(w http.ResponseWriter, r *http.Request) {
 			tokenError(w, http.StatusUnauthorized, "UNAUTHORIZED", "basic authentication required")
 			return
 		}
-		u, err := h.Auth.Check(r.Context(), username, password)
-		if err != nil {
-			slog.Info("token: authentication failed", "username", username, "remote", remoteAddr(r), "err", err)
+		ip := ClientIP(r, h.TrustedProxies)
+		u, err := h.Auth.CheckFrom(r.Context(), ip, username, password)
+		if rl, ok := errors.AsType[*RateLimitedError](err); ok {
+			slog.Warn("token: client rate limited", "username", username, "client", ip, "retry_after", rl.RetryAfter)
+			w.Header().Set("Retry-After", retryAfter(rl))
+			tokenError(w, http.StatusTooManyRequests, "TOOMANYREQUESTS", rl.Error())
+			return
+		} else if err != nil {
+			slog.Info("token: authentication failed", "username", username, "client", ip, "err", err)
 			tokenError(w, http.StatusUnauthorized, "UNAUTHORIZED", "authentication failed")
 			return
 		}
@@ -64,9 +75,15 @@ func (h *TokenHandler) servePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	username := r.PostForm.Get("username")
-	u, err := h.Auth.Check(r.Context(), username, r.PostForm.Get("password"))
-	if err != nil {
-		slog.Info("token: oauth authentication failed", "username", username, "remote", remoteAddr(r), "err", err)
+	ip := ClientIP(r, h.TrustedProxies)
+	u, err := h.Auth.CheckFrom(r.Context(), ip, username, r.PostForm.Get("password"))
+	if rl, ok := errors.AsType[*RateLimitedError](err); ok {
+		slog.Warn("token: client rate limited", "username", username, "client", ip, "retry_after", rl.RetryAfter)
+		w.Header().Set("Retry-After", retryAfter(rl))
+		oauthError(w, http.StatusTooManyRequests, "slow_down")
+		return
+	} else if err != nil {
+		slog.Info("token: oauth authentication failed", "username", username, "client", ip, "err", err)
 		oauthError(w, http.StatusUnauthorized, "invalid_grant")
 		return
 	}
@@ -94,7 +111,7 @@ func (h *TokenHandler) issue(w http.ResponseWriter, r *http.Request, user *store
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	slog.Debug("token issued", "subject", subject, "requested", rawScopes, "granted", access, "remote", remoteAddr(r))
+	slog.Debug("token issued", "subject", subject, "requested", rawScopes, "granted", access, "client", ClientIP(r, h.TrustedProxies))
 	resp := map[string]any{
 		"token":        token,
 		"access_token": token,
@@ -192,9 +209,6 @@ func oauthError(w http.ResponseWriter, status int, code string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": code})
 }
 
-func remoteAddr(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		return strings.TrimSpace(strings.Split(xff, ",")[0])
-	}
-	return r.RemoteAddr
+func retryAfter(e *RateLimitedError) string {
+	return strconv.Itoa(int(math.Ceil(e.RetryAfter.Seconds())))
 }

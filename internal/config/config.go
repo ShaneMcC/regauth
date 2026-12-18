@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -41,7 +42,23 @@ type Config struct {
 	DeliveryWorkers   int
 	DeliveryRetention time.Duration
 
+	// TrustedProxies may set X-Forwarded-For.
+	TrustedProxies []netip.Prefix
+	Limits         AuthLimits
+
 	OIDC OIDCConfig
+}
+
+// AuthLimits configures per-IP rate limiting and lockout of credential checks.
+type AuthLimits struct {
+	MaxFailures int
+	Window      time.Duration
+	Lockout     time.Duration
+	MaxLockout  time.Duration
+	Rate        float64
+	Burst       int
+	Allowlist   []netip.Prefix
+	CacheTTL    time.Duration
 }
 
 type OIDCConfig struct {
@@ -88,6 +105,22 @@ func Load() (*Config, error) {
 			AdminGroup:     os.Getenv("REGAUTH_OIDC_ADMIN_GROUP"),
 			GroupsClaim:    env("REGAUTH_OIDC_GROUPS_CLAIM", "groups"),
 		},
+		Limits: AuthLimits{
+			MaxFailures: envInt("REGAUTH_AUTH_MAX_FAILURES", 10),
+			Window:      envDuration("REGAUTH_AUTH_FAILURE_WINDOW", 15*time.Minute),
+			Lockout:     envDuration("REGAUTH_AUTH_LOCKOUT", 15*time.Minute),
+			MaxLockout:  envDuration("REGAUTH_AUTH_MAX_LOCKOUT", 24*time.Hour),
+			Rate:        envFloat("REGAUTH_AUTH_RATE", 5),
+			Burst:       envInt("REGAUTH_AUTH_BURST", 30),
+			CacheTTL:    envDuration("REGAUTH_AUTH_CACHE_TTL", 5*time.Minute),
+		},
+	}
+	var err error
+	if c.TrustedProxies, err = parsePrefixes(env("REGAUTH_TRUSTED_PROXIES", "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7")); err != nil {
+		return nil, fmt.Errorf("REGAUTH_TRUSTED_PROXIES: %w", err)
+	}
+	if c.Limits.Allowlist, err = parsePrefixes(os.Getenv("REGAUTH_AUTH_ALLOWLIST")); err != nil {
+		return nil, fmt.Errorf("REGAUTH_AUTH_ALLOWLIST: %w", err)
 	}
 
 	u, err := url.Parse(c.BaseURL)
@@ -119,6 +152,35 @@ func envInt(k string, def int) int {
 		return v
 	}
 	return def
+}
+
+func envFloat(k string, def float64) float64 {
+	if v, err := strconv.ParseFloat(os.Getenv(k), 64); err == nil {
+		return v
+	}
+	return def
+}
+
+// parsePrefixes parses a comma/space separated list of CIDRs or addresses.
+func parsePrefixes(s string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, f := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
+		if !strings.Contains(f, "/") {
+			a, err := netip.ParseAddr(f)
+			if err != nil {
+				return nil, err
+			}
+			a = a.Unmap()
+			out = append(out, netip.PrefixFrom(a, a.BitLen()))
+			continue
+		}
+		p, err := netip.ParsePrefix(f)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p.Masked())
+	}
+	return out, nil
 }
 
 func envBool(k string, def bool) bool {

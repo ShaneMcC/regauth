@@ -100,7 +100,20 @@ func serve() error {
 		slog.Warn("REGAUTH_NOTIFY_SECRET is not set; registry notifications are accepted without authentication")
 	}
 
-	authn := &auth.Authenticator{Store: st}
+	limiter := &auth.Limiter{
+		MaxFailures: cfg.Limits.MaxFailures,
+		Window:      cfg.Limits.Window,
+		Lockout:     cfg.Limits.Lockout,
+		MaxLockout:  cfg.Limits.MaxLockout,
+		Rate:        cfg.Limits.Rate,
+		Burst:       cfg.Limits.Burst,
+		Allowlist:   cfg.Limits.Allowlist,
+		OnLockout: func(client string, until time.Time, username string) {
+			slog.Warn("client locked out after repeated authentication failures", "client", client, "until", until, "last_username", username)
+			st.Audit(context.Background(), "system", "auth.lockout", client, "until "+until.UTC().Format(time.RFC3339)+", last username "+username)
+		},
+	}
+	authn := &auth.Authenticator{Store: st, Limiter: limiter, CacheTTL: cfg.Limits.CacheTTL}
 	policy := &auth.Policy{Store: st}
 	dispatcher := &hooks.Dispatcher{Store: st, Workers: cfg.DeliveryWorkers}
 	regClient := registry.New(cfg.RegistryURL, issuer)
@@ -110,7 +123,7 @@ func serve() error {
 		Store:      st,
 		Auth:       authn,
 		Policy:     policy,
-		Tokens:     &auth.TokenHandler{Auth: authn, Policy: policy, Issuer: issuer, Store: st},
+		Tokens:     &auth.TokenHandler{Auth: authn, Policy: policy, Issuer: issuer, Store: st, TrustedProxies: cfg.TrustedProxies},
 		Events:     &hooks.Processor{Store: st, Dispatcher: dispatcher, Secret: cfg.NotifySecret},
 		Dispatcher: dispatcher,
 		Registry:   regClient,
