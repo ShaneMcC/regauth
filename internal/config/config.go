@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -74,9 +75,12 @@ type OIDCConfig struct {
 	// LinkByEmail links an OIDC login to an existing local user with the same
 	// (verified) email address if not already linked.
 	LinkByEmail bool
-	// AdminGroup, if set, grants admin to users in this group claim on login.
-	AdminGroup  string
-	GroupsClaim string
+	// AdminValue, if set, grants admin on login to users whose AdminClaim
+	// (a string or list of strings) contains it, and revokes it otherwise.
+	AdminValue string
+	AdminClaim string
+	// Scopes requested from the provider.
+	Scopes []string
 }
 
 func (o OIDCConfig) Enabled() bool {
@@ -102,8 +106,9 @@ func Load() (*Config, error) {
 			AutoCreate:     envBool("REGAUTH_OIDC_AUTO_CREATE", false),
 			LinkByUsername: envBool("REGAUTH_OIDC_LINK_BY_USERNAME", true),
 			LinkByEmail:    envBool("REGAUTH_OIDC_LINK_BY_EMAIL", false),
-			AdminGroup:     os.Getenv("REGAUTH_OIDC_ADMIN_GROUP"),
-			GroupsClaim:    env("REGAUTH_OIDC_GROUPS_CLAIM", "groups"),
+			AdminValue:     os.Getenv("REGAUTH_OIDC_ADMIN_VALUE"),
+			AdminClaim:     env("REGAUTH_OIDC_ADMIN_CLAIM", "entitlements"),
+			Scopes:         strings.Fields(env("REGAUTH_OIDC_SCOPES", "openid profile email")),
 		},
 		Limits: AuthLimits{
 			MaxFailures: envInt("REGAUTH_AUTH_MAX_FAILURES", 10),
@@ -115,6 +120,11 @@ func Load() (*Config, error) {
 			CacheTTL:    envDuration("REGAUTH_AUTH_CACHE_TTL", 5*time.Minute),
 		},
 	}
+	// authentik puts entitlements in their own scope.
+	if c.OIDC.AdminValue != "" && c.OIDC.AdminClaim == "entitlements" && !slices.Contains(c.OIDC.Scopes, "entitlements") {
+		c.OIDC.Scopes = append(c.OIDC.Scopes, "entitlements")
+	}
+
 	var err error
 	if c.TrustedProxies, err = parsePrefixes(env("REGAUTH_TRUSTED_PROXIES", "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7")); err != nil {
 		return nil, fmt.Errorf("REGAUTH_TRUSTED_PROXIES: %w", err)

@@ -86,9 +86,9 @@ func newOIDC(ctx context.Context, cfg *config.Config) (*oidcProvider, error) {
 	if err != nil {
 		return nil, err
 	}
-	scopes := []string{oidc.ScopeOpenID, "profile", "email"}
-	if cfg.OIDC.AdminGroup != "" && cfg.OIDC.GroupsClaim == "groups" {
-		scopes = append(scopes, "groups")
+	scopes := cfg.OIDC.Scopes
+	if !slices.Contains(scopes, oidc.ScopeOpenID) {
+		scopes = append([]string{oidc.ScopeOpenID}, scopes...)
 	}
 	return &oidcProvider{
 		cfg: cfg.OIDC,
@@ -220,8 +220,8 @@ func (s *Server) oidcUser(ctx context.Context, sub string, claims map[string]any
 	if u.Bot {
 		return nil, errors.New("bot accounts cannot log in to the web interface")
 	}
-	if cfg.AdminGroup != "" {
-		isAdmin := slices.Contains(claimStrings(claims, cfg.GroupsClaim), cfg.AdminGroup)
+	if cfg.AdminValue != "" {
+		isAdmin := slices.Contains(claimStrings(claims, cfg.AdminClaim), cfg.AdminValue)
 		if isAdmin != u.Admin {
 			u.Admin = isAdmin
 			if err := s.Store.UpdateUser(ctx, u); err != nil {
