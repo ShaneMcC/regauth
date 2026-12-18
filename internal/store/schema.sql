@@ -84,8 +84,8 @@ CREATE TABLE IF NOT EXISTS webhooks (
 	password     TEXT NOT NULL DEFAULT '',
 	enabled      INTEGER NOT NULL DEFAULT 1,
 	-- Skip push events for manifests pushed without a tag (e.g. the per-platform
-	-- manifests of a multi-arch image). Portus sent these, so default is off.
-	tagged_only  INTEGER NOT NULL DEFAULT 0,
+	-- and attestation manifests under an image index). Portus didn't send these.
+	tagged_only  INTEGER NOT NULL DEFAULT 1,
 	max_attempts INTEGER NOT NULL DEFAULT 3,
 	created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

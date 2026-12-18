@@ -561,7 +561,7 @@ func (m *migrator) migrateWebhooks(ctx context.Context) error {
 			}
 		}
 		if h == nil {
-			h = &store.Webhook{NamespaceID: ns.ID, TaggedOnly: false, MaxAttempts: 3, CreatedAt: r.created.or(store.Now())}
+			h = &store.Webhook{NamespaceID: ns.ID, TaggedOnly: true, MaxAttempts: 3, CreatedAt: r.created.or(store.Now())}
 		}
 		h.Name, h.URL, h.Method, h.ContentType = r.name, r.url, method, ctype
 		h.Username, h.Password, h.Enabled = r.user, r.pass, r.enabled

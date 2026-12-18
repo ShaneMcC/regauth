@@ -44,7 +44,7 @@
   <div class="checks">
     <span class="check"><input type="checkbox" name="enabled" value="1" id="enabled" {{if $h.Enabled}}checked{{end}}> <label for="enabled">Enabled</label></span>
     <span class="check"><input type="checkbox" name="tagged_only" value="1" id="tagged" {{if $h.TaggedOnly}}checked{{end}}> <label for="tagged">Tagged pushes only</label></span>
-    <small class="muted">Skips the untagged per-platform manifests of multi-arch pushes. Portus sent those, so it's off by default.</small>
+    <small class="muted">Skips the untagged manifests (per-platform images, attestations) pushed alongside a tagged image index. Portus didn't send those.</small>
   </div>
   <div class="span2"><button class="primary">{{if $h.ID}}Save changes{{else}}Create webhook{{end}}</button></div>
 </form>

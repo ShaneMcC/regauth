@@ -80,7 +80,7 @@ func (s *Server) handleWebhookForm(w http.ResponseWriter, r *http.Request) {
 		if ns, ok = s.loadManagedNamespace(w, r); !ok {
 			return
 		}
-		hook = &store.Webhook{NamespaceID: ns.ID, Method: "POST", ContentType: "application/json", Enabled: true, MaxAttempts: 3}
+		hook = &store.Webhook{NamespaceID: ns.ID, Method: "POST", ContentType: "application/json", Enabled: true, TaggedOnly: true, MaxAttempts: 3}
 	}
 	data := map[string]any{"NS": ns, "Hook": hook, "HeaderText": headerText(hook.Headers)}
 	if hook.ID > 0 {

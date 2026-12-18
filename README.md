@@ -222,9 +222,9 @@ In a container, run them as `docker compose exec regauth regauth <command>`.
 - The global namespace (repositories with no `/`, e.g. `registry.example.com/foo`)
   follows its visibility like any other. Portus let every logged-in user pull
   from it whatever its visibility said; regauth doesn't.
-- Webhooks fire for manifest pushes, both tagged and untagged (the
-  per-platform manifests of a multi-arch push have no tag), and for deletes,
-  as in Portus. Set *tagged only* on a webhook to skip untagged pushes.
+- Webhooks fire for tagged manifest pushes and for deletes, as in Portus.
+  Untagged pushes (the per-platform and attestation manifests under a tagged
+  image index) are skipped unless you turn off *tagged only* on the webhook.
 - Webhooks can't point at the registry (the host in `REGAUTH_REGISTRY_URL`),
   by name or address. Namespace owners can read delivery responses, and the
   registry's debug listener answers without a token.

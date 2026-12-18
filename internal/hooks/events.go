@@ -42,7 +42,8 @@ var manifestTypes = []string{
 }
 
 // Relevant reports whether an event should be recorded and forwarded:
-// manifest pushes (tagged or not) and deletes, as Portus did.
+// manifest pushes (tagged or not) and deletes. Untagged pushes only go to
+// webhooks that aren't tagged-only.
 func (e *Event) Relevant() bool {
 	if e.Target.Repository == "" || e.ID == "" {
 		return false
