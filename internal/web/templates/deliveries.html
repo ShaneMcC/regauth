@@ -17,6 +17,6 @@
   </form>
   {{end}}
 </div>
-{{template "deliveryTable" .D.Deliveries}}
+{{template "deliveryTable" (dict "Rows" .D.Deliveries)}}
 {{with .D.NextPage}}<p class="pager"><a href="{{.}}">Older →</a></p>{{end}}
 {{end}}

@@ -67,22 +67,23 @@
 
 {{define "state"}}<span class="badge state-{{.}}">{{.}}</span>{{end}}
 
+{{/* deliveryTable takes Rows, and HideHook when every row is for the same webhook. */}}
 {{define "deliveryTable"}}
-{{if .}}
+{{if .Rows}}
 <div class="scroll">
 <table class="deliveries">
-  <thead><tr><th>#</th><th>When</th><th>Webhook</th><th>Event</th><th>Attempt</th><th>State</th><th>HTTP</th><th class="num">Time</th></tr></thead>
+  <thead><tr><th>#</th><th>When</th>{{if not .HideHook}}<th>Webhook</th>{{end}}<th>Event</th><th class="num">Attempt</th><th>State</th><th class="num">HTTP</th><th class="num">Time</th></tr></thead>
   <tbody>
-  {{range .}}
+  {{range .Rows}}
     <tr class="row-{{.State}}">
       <td><a href="/deliveries/{{.ID}}">#{{.ID}}</a></td>
-      <td class="when"><a href="/deliveries/{{.ID}}">{{time .CreatedAt}}</a> <span class="muted">{{ago .CreatedAt}}</span></td>
-      <td>{{.WebhookName}}</td>
+      <td class="when"><span class="ts">{{time .CreatedAt}}</span> <span class="muted">{{ago .CreatedAt}}</span></td>
+      {{if not $.HideHook}}<td>{{.WebhookName}}</td>{{end}}
       <td>{{if .Action}}<span class="muted">{{.Action}}</span> <span class="mono">{{.Repository}}{{if .Tag}}:{{.Tag}}{{end}}</span>{{else}}<span class="muted">test/manual</span>{{end}}</td>
-      <td>{{if .RedeliveryOf.Valid}}<span class="badge">redelivery</span> {{end}}{{if gt .Attempt 1}}retry {{.Attempt}}{{else}}1{{end}}</td>
+      <td class="num">{{if .RedeliveryOf.Valid}}<span class="badge">redelivery</span> {{end}}{{.Attempt}}</td>
       <td>{{template "state" .State}}{{if eq .State "pending"}} <span class="muted">{{ago .ScheduledAt}}</span>{{end}}</td>
-      <td>{{if .ResponseStatus.Valid}}{{.ResponseStatus.Int64}}{{else}}—{{end}}</td>
-      <td class="num">{{if .DurationMS.Valid}}{{.DurationMS.Int64}} ms{{else}}—{{end}}</td>
+      <td class="num">{{if .ResponseStatus.Valid}}<span class="mono {{if lt .ResponseStatus.Int64 400}}http-ok{{else}}http-bad{{end}}">{{.ResponseStatus.Int64}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+      <td class="num">{{if .DurationMS.Valid}}{{.DurationMS.Int64}} ms{{else}}<span class="muted">—</span>{{end}}</td>
     </tr>
   {{end}}
   </tbody>
@@ -111,11 +112,11 @@
   <thead><tr><th>When</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th>{{if .Insider}}<th>Actor</th>{{end}}</tr></thead>
   <tbody>
   {{range .Events}}
-  <tr>
+  <tr class="{{if not .Tag}}untagged{{end}}">
     <td title="{{time .OccurredAt}}">{{ago .OccurredAt}}</td>
     <td><span class="badge action-{{.Action}}">{{.Action}}</span></td>
     <td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>
-    <td class="mono">{{.Tag}}</td>
+    <td class="mono">{{with .Tag}}{{.}}{{else}}<span class="muted" title="A per-platform manifest of a multi-arch push">untagged</span>{{end}}</td>
     <td class="mono" title="{{.Digest}} (click to copy)" data-copytext="{{.Digest}}">{{short .Digest}}</td>
     {{if $.Insider}}<td>{{.Actor}}</td>{{end}}
   </tr>

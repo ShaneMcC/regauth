@@ -33,6 +33,6 @@
     <h2>Recent deliveries</h2>
     <a href="/n/{{$ns.Slug}}/deliveries">All deliveries →</a>
   </div>
-  {{template "deliveryTable" .D.Deliveries}}
+  {{template "deliveryTable" (dict "Rows" .D.Deliveries)}}
 </section>
 {{end}}

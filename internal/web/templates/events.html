@@ -5,18 +5,19 @@
 {{if .D.Events}}
 <div class="scroll">
 <table>
-  <thead><tr><th>Received</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th><th>Actor</th></tr></thead>
+  <thead><tr><th>Received</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th><th>Actor</th><th></th></tr></thead>
   <tbody>
   {{range .D.Events}}
-  <tr>
+  <tr class="{{if not .Tag}}untagged{{end}}">
     <td class="nowrap" title="received {{time .ReceivedAt}}, occurred {{time .OccurredAt}}">{{ago .ReceivedAt}}</td>
     <td><span class="badge action-{{.Action}}">{{.Action}}</span></td>
     <td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>
-    <td class="mono">{{.Tag}}</td>
+    <td class="mono">{{with .Tag}}{{.}}{{else}}<span class="muted" title="A per-platform manifest of a multi-arch push">untagged</span>{{end}}</td>
     <td class="mono" title="{{.Digest}} (click to copy)" data-copytext="{{.Digest}}">{{short .Digest}}</td>
     <td>{{.Actor}}</td>
+    <td class="right"><label class="rawtoggle" title="Show the raw event"><input type="checkbox" class="sr-only">JSON</label></td>
   </tr>
-  <tr class="subrow"><td colspan="6"><details><summary class="muted small">raw event</summary><pre class="small json">{{jsonhl .Raw}}</pre></details></td></tr>
+  <tr class="subrow"><td colspan="7"><pre class="small json">{{jsonhl .Raw}}</pre></td></tr>
   {{end}}
   </tbody>
 </table>

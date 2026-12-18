@@ -367,7 +367,6 @@ table.env .envkey { color: var(--info); white-space: nowrap; font-weight: 600; w
 table.env .envval { word-break: break-all; }
 .detail h3 { margin-top: 1.5rem; }
 tr.subrow td { padding-top: 0; border-top: 0; }
-tr.subrow summary { cursor: pointer; }
 
 /* Login */
 .authcard { max-width: 380px; margin: 3.5rem auto; }
@@ -402,3 +401,32 @@ dialog.palette::backdrop { background: rgba(10, 12, 16, .45); backdrop-filter: b
 .palette-empty { padding: 1.5rem; text-align: center; color: var(--muted); }
 .palette-foot { display: flex; gap: 1rem; padding: .55rem 1rem; border-top: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: .8rem; }
 .palette-foot span { display: inline-flex; gap: .35rem; align-items: center; }
+
+/* Tables: secondary lines, row states and actions */
+small { font-size: .86rem; }
+.sub { color: var(--muted); font-size: .9rem; margin-top: .1rem; }
+.ts { font-variant-numeric: tabular-nums; }
+.badge-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.http-ok { color: var(--ok); }
+.http-bad { color: var(--bad); }
+tr.untagged td { color: var(--muted); }
+tr.untagged td > a, tr.untagged .badge { opacity: .7; }
+.rowactions { white-space: nowrap; }
+.rowactions button { box-shadow: none; }
+.rowactions button.danger { border-color: transparent; }
+.rowactions button.danger:hover { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+form.row { max-width: 44rem; }
+@media (max-width: 640px) { .hide-sm { display: none; } }
+
+/* Raw event toggles: a checkbox in the row reveals the JSON row below it. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rawtoggle { font-size: .78rem; font-weight: 500; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: .1rem .45rem; cursor: pointer; user-select: none; }
+.rawtoggle:hover { color: var(--text); border-color: var(--border-strong); }
+.rawtoggle:has(:checked) { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.rawtoggle:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+tr.subrow pre { margin: 0 0 .4rem; }
+@supports selector(:has(*)) {
+  tr.subrow { display: none; }
+  tr:has(.rawtoggle :checked) + tr.subrow { display: table-row; }
+  tr:has(+ tr.subrow:last-child) td { border-bottom: 0; }
+}

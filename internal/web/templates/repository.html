@@ -34,7 +34,7 @@
   {{if .D.Tags}}
   <div class="scroll">
   <table>
-    <thead><tr><th>Tag</th><th>Digest</th><th class="num">Manifest</th>{{if .D.Insider}}<th>Pushed by</th>{{end}}<th>Pushed</th>{{if .D.Access.Delete}}<th></th>{{end}}</tr></thead>
+    <thead><tr><th>Tag</th><th>Digest</th><th class="num">Manifest</th>{{if .D.Insider}}<th>Pushed by</th>{{end}}<th>Pushed</th><th></th></tr></thead>
     <tbody>
     {{range .D.Tags}}
     <tr class="{{if eq_s .Name $.D.Selected}}selected{{end}}">
@@ -43,15 +43,16 @@
       <td class="num">{{bytes .Size}}</td>
       {{if $.D.Insider}}<td>{{with .PushedBy}}{{.}}{{else}}<span class="muted">—</span>{{end}}</td>{{end}}
       <td title="{{time .PushedAt}}">{{ago .PushedAt}}</td>
-      {{if $.D.Access.Delete}}
-      <td class="right">
+      <td class="right rowactions">
+        <button type="button" class="small" data-copytext="docker pull {{$.Cfg.RegistryHost}}/{{$repo.Name}}:{{.Name}}" title="Copy docker pull {{$.Cfg.RegistryHost}}/{{$repo.Name}}:{{.Name}}">Copy pull</button>
+        {{if $.D.Access.Delete}}
         <form method="post" action="/repo/delete-tag" class="inline">
           <input type="hidden" name="repo" value="{{$repo.Name}}">
           <input type="hidden" name="tag" value="{{.Name}}">
           <button class="danger small" data-confirm="Delete {{$repo.Name}}@{{short .Digest}}? The registry deletes by digest, so this removes these tags: {{join (index $.D.Shared .Digest) ", "}}">Delete</button>
         </form>
+        {{end}}
       </td>
-      {{end}}
     </tr>
     {{end}}
     </tbody>

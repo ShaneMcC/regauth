@@ -11,7 +11,7 @@
     <td>{{.DisplayName}}</td>
     <td>{{.Email}}</td>
     <td>
-      {{if .Admin}}<span class="badge vis-public">admin</span>{{end}}
+      {{if .Admin}}<span class="badge badge-accent">admin</span>{{end}}
       {{if .Bot}}<span class="badge">bot</span>{{end}}
       {{if not .Enabled}}<span class="badge state-failed">disabled</span>{{end}}
       {{if .OIDCSubject.Valid}}<span class="badge">SSO</span>{{end}}

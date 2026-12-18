@@ -46,14 +46,14 @@
   {{if .D.Namespaces}}
   <div class="scroll">
   <table>
-    <thead><tr><th>Namespace</th>{{if .User}}<th>Visibility</th><th>Team</th>{{end}}<th class="num">Repos</th><th>Description</th></tr></thead>
+    <thead><tr><th>Namespace</th>{{if .User}}<th>Visibility</th><th class="hide-sm">Team</th>{{end}}<th class="num">Repos</th><th class="hide-sm">Description</th></tr></thead>
     <tbody>
     {{range .D.Namespaces}}
     <tr>
       <td><a href="/n/{{.Slug}}"><strong>{{.DisplayName}}</strong></a>{{if .Unlisted}} <span class="badge">unlisted</span>{{end}}</td>
-      {{if $.User}}<td>{{template "vis" .Visibility}}</td><td>{{.TeamName}}</td>{{end}}
+      {{if $.User}}<td>{{template "vis" .Visibility}}</td><td class="hide-sm">{{.TeamName}}</td>{{end}}
       <td class="num">{{.RepoCount}}</td>
-      <td class="desc-cell">{{.Description}}</td>
+      <td class="desc-cell hide-sm">{{.Description}}</td>
     </tr>
     {{end}}
     </tbody>
@@ -69,15 +69,15 @@
 {{if .Repos}}
 <div class="scroll">
 <table>
-  <thead><tr><th>Repository</th><th>Namespace</th><th class="num">Tags</th><th>Updated</th></tr></thead>
+  <thead><tr><th>Repository</th><th class="hide-sm">Namespace</th><th class="num">Tags</th><th>Updated</th></tr></thead>
   <tbody>
   {{$by := .ByID}}
   {{range .Repos}}
   <tr>
-    <td><a class="mono" href="/r/{{.Name}}">{{.Name}}</a>{{with .Description}} <span class="muted">— {{.}}</span>{{end}}</td>
-    <td>{{with index $by .NamespaceID}}<a href="/n/{{.Slug}}">{{.DisplayName}}</a>{{if not $.Anon}} {{template "vis" .Visibility}}{{end}}{{end}}</td>
+    <td><a class="mono" href="/r/{{.Name}}">{{.Name}}</a>{{with .Description}}<div class="sub">{{.}}</div>{{end}}</td>
+    <td class="hide-sm">{{with index $by .NamespaceID}}<a href="/n/{{.Slug}}">{{.DisplayName}}</a>{{if not $.Anon}} {{template "vis" .Visibility}}{{end}}{{end}}</td>
     <td class="num">{{.TagCount}}</td>
-    <td title="{{time .UpdatedAt}}">{{ago .UpdatedAt}}</td>
+    <td class="nowrap" title="{{time .UpdatedAt}}">{{ago .UpdatedAt}}</td>
   </tr>
   {{end}}
   </tbody>

@@ -52,8 +52,8 @@
 {{if $h.ID}}
 <section>
   <div class="sectionhead"><h2>Deliveries</h2></div>
-  {{with .D.Filter}}{{template "stateFilter" (dict "State" .State "Webhook" 0)}}{{end}}
-  {{template "deliveryTable" .D.Deliveries}}
+  {{with .D.Filter}}<div class="filterbar">{{template "stateFilter" (dict "State" .State "Webhook" 0)}}</div>{{end}}
+  {{template "deliveryTable" (dict "Rows" .D.Deliveries "HideHook" true)}}
   {{with .D.NextPage}}<p class="pager"><a href="{{.}}">Older →</a></p>{{end}}
 </section>
 {{end}}
