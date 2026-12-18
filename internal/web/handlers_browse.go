@@ -152,6 +152,8 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, r, "home", "", map[string]any{
 		"Namespaces": nss, "Mine": mine, "Repos": repos, "Query": q, "ByID": b.byID,
+		// Anonymous visitors only see public namespaces, so badges would all say so.
+		"Anon": b.u == nil,
 	})
 }
 

@@ -3,7 +3,7 @@
 <nav class="crumbs"><a href="/">Explore</a> / <span>{{$ns.DisplayName}}</span></nav>
 <div class="pagehead">
   <div>
-    <h1>{{$ns.DisplayName}} {{template "vis" $ns.Visibility}}{{if $ns.Unlisted}} <span class="badge">unlisted</span>{{end}}</h1>
+    <h1>{{$ns.DisplayName}} {{if .User}}{{template "vis" $ns.Visibility}}{{end}}{{if $ns.Unlisted}} <span class="badge">unlisted</span>{{end}}</h1>
     {{if .D.Insider}}
     <div class="meta">
       <span>Team <a href="/teams/{{$ns.TeamID}}">{{$ns.TeamName}}</a></span>

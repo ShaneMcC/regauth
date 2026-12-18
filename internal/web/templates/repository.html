@@ -5,7 +5,7 @@
 <div class="pagehead">
   <div>
     <h1 class="mono">{{$repo.Name}}</h1>
-    <div class="meta">{{template "vis" $ns.Visibility}}{{if $repo.Unlisted}} <span class="badge">unlisted</span>{{end}}<span>{{$repo.TagCount}} tags</span><span>·</span><span title="{{time $repo.UpdatedAt}}">updated {{ago $repo.UpdatedAt}}</span></div>
+    <div class="meta">{{if .User}}{{template "vis" $ns.Visibility}}{{end}}{{if $repo.Unlisted}} <span class="badge">unlisted</span>{{end}}<span>{{$repo.TagCount}} tags</span><span>·</span><span title="{{time $repo.UpdatedAt}}">updated {{ago $repo.UpdatedAt}}</span></div>
   </div>
   {{if .D.Access.Manage}}
   <form method="post" action="/repo/unlisted" class="inline">
