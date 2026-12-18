@@ -1,0 +1,21 @@
+name: Test, Build and Push
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  build-and-push:
+    needs: test
+    uses: ./.github/workflows/build-and-push.yml
+    with:
+      tags: dev-latest
+    secrets: inherit

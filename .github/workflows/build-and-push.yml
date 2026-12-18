@@ -1,0 +1,120 @@
+name: Build and Push
+
+on:
+  workflow_call:
+    inputs:
+      tags:
+        description: 'Space-separated tags to apply (e.g. "dev-latest" or "v1.2.3 latest")'
+        required: true
+        type: string
+      push:
+        description: 'Push to the registries (false = build-only smoke test)'
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      REGISTRY_USERNAME:
+        required: false
+      REGISTRY_PASSWORD:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'Space-separated tags to apply'
+        required: true
+        type: string
+
+# No `permissions:` block on purpose: a called workflow can't request more than
+# its caller holds, and asking for `packages: write` here would break PR builds.
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build and push to GHCR
+    concurrency: build-and-push
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          # Full history + tags for the `git describe` version stamp.
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Login to GHCR
+        if: ${{ inputs.push }}
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate tag list
+        id: tags
+        env:
+          IMAGES: "ghcr.io/shanemcc/regauth"
+          TAGS: ${{ inputs.tags }}
+        run: |
+          EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
+          echo "TAGS<<$EOF" >> "$GITHUB_OUTPUT"
+          for IMAGE in ${IMAGES}; do
+            for TAG in ${TAGS}; do
+              echo "${IMAGE}:${TAG}" >> "$GITHUB_OUTPUT"
+            done
+          done
+          echo "$EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@v7.4.0
+        with:
+          push: ${{ inputs.push }}
+          context: .
+          target: app
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.tags.outputs.TAGS }}
+          cache-from: type=gha,scope=regauth
+          cache-to: type=gha,mode=max,scope=regauth
+          provenance: false
+
+  # regauth is the auth server for registry.shanemcc.net, so production pulls it
+  # from GHCR: if regauth were only in the registry it guards, a broken release
+  # couldn't be replaced. The copy there is a convenience, so it's a separate,
+  # best-effort job that copies the GHCR manifests (same digests) and can never
+  # fail the build.
+  mirror:
+    needs: build
+    if: ${{ inputs.push }}
+    runs-on: ubuntu-latest
+    name: Mirror to registry.shanemcc.net
+    continue-on-error: true
+
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Login to registry.shanemcc.net
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: registry.shanemcc.net
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - name: Copy images
+        env:
+          SRC: ghcr.io/shanemcc/regauth
+          DST: registry.shanemcc.net/regauth/regauth
+          TAGS: ${{ inputs.tags }}
+        run: |
+          for TAG in ${TAGS}; do
+            docker buildx imagetools create --tag "${DST}:${TAG}" "${SRC}:${TAG}"
+          done
