@@ -1,0 +1,23 @@
+{{define "content"}}
+<nav class="crumbs"><a href="/">Explore</a> / <span>New namespace</span></nav>
+<div class="narrow card">
+  <h1>New namespace</h1>
+  {{with .D.Error}}<div class="error">{{.}}</div>{{end}}
+  <form method="post" action="/namespaces" class="stack">
+    <label>Name <input name="name" required pattern="[a-z0-9]+([._\-]+[a-z0-9]+)*" value="{{with .D.Form}}{{.Get "name"}}{{end}}" placeholder="e.g. myproject">
+      <small class="muted">Images go to {{.Cfg.RegistryHost}}/<em>name</em>/image</small></label>
+    <label>Owning team
+      <select name="team_id">{{range .D.Teams}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select>
+    </label>
+    <label>Visibility
+      <select name="visibility">
+        <option value="private">Private — team members only</option>
+        <option value="protected">Logged-in users can pull</option>
+        <option value="public">Public — anyone can pull</option>
+      </select>
+    </label>
+    <label>Description <textarea name="description" rows="2"></textarea></label>
+    <div><button class="primary">Create namespace</button></div>
+  </form>
+</div>
+{{end}}

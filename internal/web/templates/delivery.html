@@ -1,0 +1,75 @@
+{{define "content"}}
+{{$d := .D.D}}{{$ns := .D.NS}}{{$h := .D.Hook}}
+<nav class="crumbs"><a href="/">Explore</a> / <a href="/n/{{$ns.Slug}}">{{$ns.DisplayName}}</a> / <a href="/n/{{$ns.Slug}}/webhooks">Webhooks</a> / <a href="/webhooks/{{$h.ID}}">{{$h.Name}}</a> / <span>#{{$d.ID}}</span></nav>
+<div class="pagehead">
+  <h1>Delivery #{{$d.ID}} {{template "state" $d.State}}</h1>
+  <form method="post" action="/deliveries/{{$d.ID}}/redeliver" class="inline">
+    <button class="primary">Redeliver</button>
+  </form>
+</div>
+<p class="muted">Redeliver sends the original payload again using the webhook's <em>current</em> settings, and records it as a new delivery.</p>
+
+<div class="card">
+<dl class="kv wide">
+  <dt>Webhook</dt><dd><a href="/webhooks/{{$h.ID}}">{{$h.Name}}</a> in <a href="/n/{{$ns.Slug}}">{{$ns.DisplayName}}</a></dd>
+  <dt>Event</dt><dd>{{if $d.Action}}{{$d.Action}} <span class="mono">{{$d.Repository}}{{if $d.Tag}}:{{$d.Tag}}{{end}}</span>{{else}}<span class="muted">test/manual</span>{{end}}</dd>
+  <dt>Attempt</dt><dd>{{$d.Attempt}} of {{$h.MaxAttempts}}{{if $d.RedeliveryOf.Valid}} · redelivery of <a href="/deliveries/{{$d.RedeliveryOf.Int64}}">#{{$d.RedeliveryOf.Int64}}</a>{{end}}</dd>
+  <dt>Created</dt><dd>{{time $d.CreatedAt}} <span class="muted">{{ago $d.CreatedAt}}</span></dd>
+  {{if eq $d.State "pending"}}<dt>Scheduled</dt><dd>{{time $d.ScheduledAt}} <span class="muted">{{ago $d.ScheduledAt}}</span></dd>{{end}}
+  {{if $d.StartedAt.Valid}}<dt>Started</dt><dd>{{time (nulltime $d.StartedAt)}}</dd>{{end}}
+  {{if $d.FinishedAt.Valid}}<dt>Finished</dt><dd>{{time (nulltime $d.FinishedAt)}}</dd>{{end}}
+  {{if $d.DurationMS.Valid}}<dt>Duration</dt><dd>{{$d.DurationMS.Int64}} ms</dd>{{end}}
+  {{with $d.Error}}<dt>Error</dt><dd class="errtext">{{.}}</dd>{{end}}
+</dl>
+</div>
+
+<div class="split2">
+<section>
+  <h2>Request</h2>
+  {{if $d.RequestURL}}<p class="mono break"><strong>{{$d.RequestMethod}}</strong> {{$d.RequestURL}}</p>{{else}}<p class="muted">Not sent yet.</p>{{end}}
+  {{with $d.RequestHeaders}}<h3>Headers</h3><pre>{{.}}</pre>{{end}}
+  <h3>Body</h3>
+  <pre>{{prettyjson $d.RequestBody}}</pre>
+</section>
+<section>
+  <h2>Response</h2>
+  {{if $d.ResponseStatus.Valid}}
+    <p><strong class="status">HTTP {{$d.ResponseStatus.Int64}}</strong></p>
+    {{with $d.ResponseHeaders}}<h3>Headers</h3><pre>{{.}}</pre>{{end}}
+    <h3>Body</h3>
+    {{with $d.ResponseBody}}<pre>{{prettyjson .}}</pre>{{else}}<p class="muted">(empty)</p>{{end}}
+  {{else}}
+    <p class="muted">{{if $d.Error}}No response received.{{else}}No response yet.{{end}}</p>
+  {{end}}
+</section>
+</div>
+
+{{if gt (len .D.Related) 1}}
+<section>
+  <h2>All attempts for this event</h2>
+  <table>
+    <thead><tr><th>#</th><th>When</th><th>Attempt</th><th>State</th><th>HTTP</th></tr></thead>
+    <tbody>
+    {{range .D.Related}}
+    <tr class="{{if eq .ID $d.ID}}selected{{end}}">
+      <td><a href="/deliveries/{{.ID}}">#{{.ID}}</a></td>
+      <td>{{time .CreatedAt}} <span class="muted">{{ago .CreatedAt}}</span></td>
+      <td>{{.Attempt}}{{if .RedeliveryOf.Valid}} <span class="badge">redelivery</span>{{end}}</td>
+      <td>{{template "state" .State}}</td>
+      <td>{{if .ResponseStatus.Valid}}{{.ResponseStatus.Int64}}{{else}}—{{end}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+{{with .D.Event}}
+<section>
+  <details>
+    <summary>Registry event <span class="mono">{{.EventID}}</span> · received {{time .ReceivedAt}}</summary>
+    <pre>{{prettyjson .Raw}}</pre>
+  </details>
+</section>
+{{end}}
+{{end}}

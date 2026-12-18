@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}regauth</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <nav class="wrap nav">
+    <a class="brand" href="/">regauth</a>
+    <a href="/" class="{{if eq .Path "/"}}active{{end}}">Explore</a>
+    {{with .User}}
+      <a href="/teams">Teams</a>
+      {{if .Admin}}
+        <a href="/admin">Admin</a>
+        <a href="/admin/users">Users</a>
+        <a href="/admin/events">Events</a>
+        <a href="/deliveries">Deliveries</a>
+      {{end}}
+    {{end}}
+    <span class="spacer"></span>
+    {{with .User}}
+      <a class="me" href="/profile"><img class="avatar" src="{{gravatar .Email}}" alt=""> {{.Name}}</a>
+      <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
+    {{else}}
+      <a href="/login?next={{.Path}}">Log in</a>
+    {{end}}
+  </nav>
+</header>
+<main class="wrap">
+  {{with .Flash}}<div class="flash">{{.}}</div>{{end}}
+  {{template "content" .}}
+</main>
+<footer class="wrap footer">regauth {{.Version}} · registry {{.Cfg.RegistryHost}}</footer>
+</body>
+</html>
+
+{{define "vis"}}<span class="badge vis-{{.}}">{{.}}</span>{{end}}
+
+{{define "state"}}<span class="badge state-{{.}}">{{.}}</span>{{end}}
+
+{{define "deliveryTable"}}
+{{if .}}
+<div class="scroll">
+<table class="deliveries">
+  <thead><tr><th>#</th><th>When</th><th>Webhook</th><th>Event</th><th>Attempt</th><th>State</th><th>HTTP</th><th class="num">Time</th></tr></thead>
+  <tbody>
+  {{range .}}
+    <tr class="row-{{.State}}">
+      <td><a href="/deliveries/{{.ID}}">#{{.ID}}</a></td>
+      <td class="when"><a href="/deliveries/{{.ID}}">{{time .CreatedAt}}</a> <span class="muted">{{ago .CreatedAt}}</span></td>
+      <td>{{.WebhookName}}</td>
+      <td>{{if .Action}}<span class="muted">{{.Action}}</span> <span class="mono">{{.Repository}}{{if .Tag}}:{{.Tag}}{{end}}</span>{{else}}<span class="muted">test/manual</span>{{end}}</td>
+      <td>{{if .RedeliveryOf.Valid}}<span class="badge">redelivery</span> {{end}}{{if gt .Attempt 1}}retry {{.Attempt}}{{else}}1{{end}}</td>
+      <td>{{template "state" .State}}{{if eq .State "pending"}} <span class="muted">{{ago .ScheduledAt}}</span>{{end}}</td>
+      <td>{{if .ResponseStatus.Valid}}{{.ResponseStatus.Int64}}{{else}}—{{end}}</td>
+      <td class="num">{{if .DurationMS.Valid}}{{.DurationMS.Int64}} ms{{else}}—{{end}}</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p class="muted">No deliveries.</p>
+{{end}}
+{{end}}
+
+{{define "stateFilter"}}
+{{$wh := .Webhook}}{{$cur := .State}}
+<div class="filters">
+  <span class="muted">Show:</span>
+  <a href="?{{if $wh}}webhook={{$wh}}{{end}}" class="{{if eq $cur ""}}active{{end}}">all</a>
+  <a href="?state=success{{if $wh}}&webhook={{$wh}}{{end}}" class="{{if eq $cur "success"}}active{{end}}">success</a>
+  <a href="?state=failed{{if $wh}}&webhook={{$wh}}{{end}}" class="{{if eq $cur "failed"}}active{{end}}">failed</a>
+  <a href="?state=pending{{if $wh}}&webhook={{$wh}}{{end}}" class="{{if eq $cur "pending"}}active{{end}}">pending</a>
+</div>
+{{end}}
+
+{{define "events"}}
+{{if .}}
+<div class="scroll">
+<table>
+  <thead><tr><th>When</th><th>Action</th><th>Repository</th><th>Tag</th><th>Digest</th><th>Actor</th></tr></thead>
+  <tbody>
+  {{range .}}
+  <tr>
+    <td title="{{time .OccurredAt}}">{{ago .OccurredAt}}</td>
+    <td><span class="badge action-{{.Action}}">{{.Action}}</span></td>
+    <td><a class="mono" href="/r/{{.Repository}}">{{.Repository}}</a></td>
+    <td class="mono">{{.Tag}}</td>
+    <td class="mono" title="{{.Digest}}">{{short .Digest}}</td>
+    <td>{{.Actor}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p class="muted">No events recorded yet.</p>
+{{end}}
+{{end}}
+
+{{define "newToken"}}
+{{if .Token}}
+<div class="callout">
+  <strong>New token created.</strong> Copy it now — it won't be shown again.
+  <div class="copybox"><code id="newtoken">{{.Token}}</code><button type="button" data-copy="#newtoken">Copy</button></div>
+  <p class="muted">Use it as the password: <code>docker login {{.Host}} -u {{.Username}}</code></p>
+</div>
+{{end}}
+{{end}}
+
+{{define "tokens"}}
+{{if .Tokens}}
+<table>
+  <thead><tr><th>Name</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+  <tbody>
+  {{$uid := .UserID}}
+  {{range .Tokens}}
+  <tr>
+    <td>{{.Name}}</td>
+    <td title="{{time .CreatedAt}}">{{ago .CreatedAt}}</td>
+    <td>{{if .LastUsedAt.Valid}}<span title="{{time (nulltime .LastUsedAt)}}">{{ago (nulltime .LastUsedAt)}}</span>{{else}}<span class="muted">never</span>{{end}}</td>
+    <td class="right">
+      <form method="post" action="/tokens/{{.ID}}/delete" class="inline">
+        {{with $uid}}<input type="hidden" name="user_id" value="{{.}}">{{end}}
+        <button class="danger small" data-confirm="Revoke token “{{.Name}}”? Anything using it will stop working.">Revoke</button>
+      </form>
+    </td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="muted">No application tokens.</p>
+{{end}}
+<form method="post" action="/tokens" class="row">
+  {{with .UserID}}<input type="hidden" name="user_id" value="{{.}}">{{end}}
+  <input name="name" placeholder="Token name, e.g. github-actions" required>
+  <button>Create token</button>
+</form>
+{{end}}

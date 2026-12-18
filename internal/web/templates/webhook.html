@@ -1,0 +1,60 @@
+{{define "content"}}
+{{$ns := .D.NS}}{{$h := .D.Hook}}
+<nav class="crumbs"><a href="/">Explore</a> / <a href="/n/{{$ns.Slug}}">{{$ns.DisplayName}}</a> / <a href="/n/{{$ns.Slug}}/webhooks">Webhooks</a> / <span>{{if $h.ID}}{{$h.Name}}{{else}}New{{end}}</span></nav>
+<div class="pagehead">
+  <h1>{{if $h.ID}}{{$h.Name}}{{else}}New webhook{{end}}</h1>
+  {{if $h.ID}}
+  <div class="actions">
+    <form method="post" action="/webhooks/{{$h.ID}}/test" class="inline"><button>Send test</button></form>
+    <form method="post" action="/webhooks/{{$h.ID}}/delete" class="inline"><button class="danger" data-confirm="Delete webhook “{{$h.Name}}” and its delivery history?">Delete</button></form>
+  </div>
+  {{end}}
+</div>
+{{with .D.Error}}<div class="error">{{.}}</div>{{end}}
+
+<form method="post" action="{{if $h.ID}}/webhooks/{{$h.ID}}{{else}}/n/{{$ns.Slug}}/webhooks{{end}}" class="card grid2">
+  <label>Name <input name="name" value="{{$h.Name}}" required></label>
+  <label>URL <input name="url" value="{{$h.URL}}" required placeholder="https://example.com/hook"></label>
+  <label>Method
+    <select name="method">
+      <option {{if eq $h.Method "POST"}}selected{{end}}>POST</option>
+      <option {{if eq $h.Method "GET"}}selected{{end}}>GET</option>
+    </select>
+    <small class="muted">GET still sends the JSON body, as Portus did.</small>
+  </label>
+  <label>Content-Type
+    <select name="content_type">
+      <option {{if eq $h.ContentType "application/json"}}selected{{end}}>application/json</option>
+      <option {{if eq $h.ContentType "application/x-www-form-urlencoded"}}selected{{end}}>application/x-www-form-urlencoded</option>
+    </select>
+    <small class="muted">Only the header changes; the body is always JSON.</small>
+  </label>
+  <label>Basic auth username <input name="username" value="{{$h.Username}}" autocomplete="off"></label>
+  <label>Basic auth password
+    <input type="password" name="password" autocomplete="new-password" placeholder="{{if $h.Password}}(unchanged){{end}}">
+    {{if $h.Password}}<span class="check"><input type="checkbox" name="clear_password" value="1" id="clearpw"> <label for="clearpw">clear password</label></span>{{end}}
+  </label>
+  <label class="span2">Extra headers <small class="muted">one per line, <code>Name: value</code></small>
+    <textarea name="headers" rows="3" class="mono">{{.D.HeaderText}}</textarea>
+  </label>
+  <label>Delivery attempts
+    <input type="number" name="max_attempts" min="1" max="10" value="{{$h.MaxAttempts}}">
+    <small class="muted">Connection errors, 5xx, 408 and 429 are retried after 30s, 2m, 8m…</small>
+  </label>
+  <div class="checks">
+    <span class="check"><input type="checkbox" name="enabled" value="1" id="enabled" {{if $h.Enabled}}checked{{end}}> <label for="enabled">Enabled</label></span>
+    <span class="check"><input type="checkbox" name="tagged_only" value="1" id="tagged" {{if $h.TaggedOnly}}checked{{end}}> <label for="tagged">Tagged pushes only</label></span>
+    <small class="muted">Skips the untagged per-platform manifests of multi-arch pushes. Portus sent those, so it's off by default.</small>
+  </div>
+  <div class="span2"><button class="primary">{{if $h.ID}}Save changes{{else}}Create webhook{{end}}</button></div>
+</form>
+
+{{if $h.ID}}
+<section>
+  <div class="sectionhead"><h2>Deliveries</h2></div>
+  {{with .D.Filter}}{{template "stateFilter" (dict "State" .State "Webhook" 0)}}{{end}}
+  {{template "deliveryTable" .D.Deliveries}}
+  {{with .D.NextPage}}<p class="pager"><a href="{{.}}">Older →</a></p>{{end}}
+</section>
+{{end}}
+{{end}}

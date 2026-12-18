@@ -1,0 +1,237 @@
+package web
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+
+	"github.com/ShaneMcC/regauth/internal/config"
+	"github.com/ShaneMcC/regauth/internal/store"
+)
+
+func safeNext(next string) string {
+	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, "/\\") {
+		return "/"
+	}
+	return next
+}
+
+func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r) != nil {
+		http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
+		return
+	}
+	s.render(w, r, "login", "Log in", map[string]any{"Next": r.URL.Query().Get("next")})
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	username := strings.TrimSpace(r.FormValue("username"))
+	next := safeNext(r.FormValue("next"))
+	u, err := s.Auth.CheckPassword(r.Context(), username, r.FormValue("password"))
+	if err == nil && u.Bot {
+		err = errors.New("bot accounts cannot log in to the web interface")
+	}
+	if err != nil {
+		slog.Info("web login failed", "username", username, "remote", r.RemoteAddr)
+		w.WriteHeader(http.StatusUnauthorized)
+		s.render(w, r, "login", "Log in", map[string]any{"Next": next, "Username": username, "Error": "Invalid username or password."})
+		return
+	}
+	if err := s.startSession(w, r, u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		_ = s.Store.DeleteSession(r.Context(), hashToken(c.Value))
+	}
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", MaxAge: -1})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// OIDC.
+
+type oidcProvider struct {
+	cfg      config.OIDCConfig
+	oauth    oauth2.Config
+	verifier *oidc.IDTokenVerifier
+}
+
+func newOIDC(ctx context.Context, cfg *config.Config) (*oidcProvider, error) {
+	p, err := oidc.NewProvider(ctx, cfg.OIDC.Issuer)
+	if err != nil {
+		return nil, err
+	}
+	scopes := []string{oidc.ScopeOpenID, "profile", "email"}
+	if cfg.OIDC.AdminGroup != "" && cfg.OIDC.GroupsClaim == "groups" {
+		scopes = append(scopes, "groups")
+	}
+	return &oidcProvider{
+		cfg: cfg.OIDC,
+		oauth: oauth2.Config{
+			ClientID:     cfg.OIDC.ClientID,
+			ClientSecret: cfg.OIDC.ClientSecret,
+			Endpoint:     p.Endpoint(),
+			RedirectURL:  cfg.BaseURL + "/auth/oidc/callback",
+			Scopes:       scopes,
+		},
+		verifier: p.Verifier(&oidc.Config{ClientID: cfg.OIDC.ClientID}),
+	}, nil
+}
+
+const oidcStateCookie = "regauth_oidc"
+
+func (s *Server) handleOIDCStart(w http.ResponseWriter, r *http.Request) {
+	if s.oidc == nil {
+		s.notFound(w, r)
+		return
+	}
+	state, nonce, verifier := randomToken(), randomToken(), oauth2.GenerateVerifier()
+	next := safeNext(r.URL.Query().Get("next"))
+	http.SetCookie(w, &http.Cookie{
+		Name: oidcStateCookie, Value: strings.Join([]string{state, nonce, verifier, next}, "|"), Path: "/auth/oidc",
+		MaxAge: 600, HttpOnly: true, Secure: s.Cfg.SecureCookies(), SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, s.oidc.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
+}
+
+func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
+	if s.oidc == nil {
+		s.notFound(w, r)
+		return
+	}
+	c, err := r.Cookie(oidcStateCookie)
+	var parts []string
+	if err == nil {
+		parts = strings.SplitN(c.Value, "|", 4)
+	}
+	http.SetCookie(w, &http.Cookie{Name: oidcStateCookie, Path: "/auth/oidc", MaxAge: -1})
+	if err != nil || len(parts) != 4 || r.URL.Query().Get("state") != parts[0] {
+		s.badRequest(w, r, "Login session expired or invalid; please try again.")
+		return
+	}
+	if e := r.URL.Query().Get("error"); e != "" {
+		s.badRequest(w, r, "Login failed: "+e+" "+r.URL.Query().Get("error_description"))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	tok, err := s.oidc.oauth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(parts[2]))
+	if err != nil {
+		s.badRequest(w, r, "Login failed: "+err.Error())
+		return
+	}
+	rawID, _ := tok.Extra("id_token").(string)
+	idt, err := s.oidc.verifier.Verify(ctx, rawID)
+	if err != nil || idt.Nonce != parts[1] {
+		s.badRequest(w, r, "Login failed: invalid ID token.")
+		return
+	}
+	var claims map[string]any
+	if err := idt.Claims(&claims); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	u, err := s.oidcUser(ctx, idt.Subject, claims)
+	if err != nil {
+		slog.Info("oidc login rejected", "sub", idt.Subject, "err", err)
+		w.WriteHeader(http.StatusForbidden)
+		s.render(w, r, "login", "Log in", map[string]any{"Next": parts[3], "Error": err.Error()})
+		return
+	}
+	if err := s.startSession(w, r, u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, safeNext(parts[3]), http.StatusSeeOther)
+}
+
+func claimString(c map[string]any, k string) string {
+	v, _ := c[k].(string)
+	return v
+}
+
+// oidcUser finds (or links, or creates) the local user for an OIDC login.
+func (s *Server) oidcUser(ctx context.Context, sub string, claims map[string]any) (*store.User, error) {
+	cfg := s.oidc.cfg
+	username := claimString(claims, "preferred_username")
+	email := claimString(claims, "email")
+	emailVerified, _ := claims["email_verified"].(bool)
+
+	u, err := s.Store.GetUserByOIDC(ctx, sub)
+	if errors.Is(err, store.ErrNotFound) {
+		u = nil
+		if cfg.LinkByUsername && username != "" {
+			if x, err := s.Store.GetUserByName(ctx, username); err == nil && !x.OIDCSubject.Valid {
+				u = x
+			}
+		}
+		if u == nil && cfg.LinkByEmail && email != "" && emailVerified {
+			if x, err := s.Store.GetUserByEmail(ctx, email); err == nil && !x.OIDCSubject.Valid {
+				u = x
+			}
+		}
+		if u != nil {
+			u.OIDCSubject = sql.NullString{String: sub, Valid: true}
+			if err := s.Store.UpdateUser(ctx, u); err != nil {
+				return nil, err
+			}
+			s.Store.Audit(ctx, u.Username, "oidc.link", u.Username, sub)
+		} else if cfg.AutoCreate && username != "" {
+			u = &store.User{Username: username, Email: email, DisplayName: claimString(claims, "name"), Enabled: true,
+				OIDCSubject: sql.NullString{String: sub, Valid: true}}
+			if err := s.Store.CreateUser(ctx, u); err != nil {
+				return nil, fmt.Errorf("could not create account %q: %w", username, err)
+			}
+			s.Store.Audit(ctx, "oidc", "user.create", u.Username, sub)
+		} else {
+			return nil, errors.New("no account is linked to this login; ask an administrator")
+		}
+	} else if err != nil {
+		return nil, err
+	}
+	if !u.Enabled {
+		return nil, errors.New("this account is disabled")
+	}
+	if u.Bot {
+		return nil, errors.New("bot accounts cannot log in to the web interface")
+	}
+	if cfg.AdminGroup != "" {
+		isAdmin := slices.Contains(claimStrings(claims, cfg.GroupsClaim), cfg.AdminGroup)
+		if isAdmin != u.Admin {
+			u.Admin = isAdmin
+			if err := s.Store.UpdateUser(ctx, u); err != nil {
+				return nil, err
+			}
+			s.Store.Audit(ctx, "oidc", "user.admin", u.Username, fmt.Sprint(isAdmin))
+		}
+	}
+	return u, nil
+}
+
+func claimStrings(c map[string]any, k string) []string {
+	var out []string
+	switch v := c[k].(type) {
+	case []any:
+		for _, x := range v {
+			if s, ok := x.(string); ok {
+				out = append(out, s)
+			}
+		}
+	case string:
+		out = append(out, v)
+	}
+	return out
+}

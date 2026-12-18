@@ -1,0 +1,40 @@
+{{define "content"}}
+<div class="pagehead"><h1>Users</h1></div>
+<div class="scroll">
+<table>
+  <thead><tr><th>Username</th><th>Display name</th><th>Email</th><th>Flags</th><th>Last login</th></tr></thead>
+  <tbody>
+  {{range .D.Users}}
+  <tr class="{{if not .Enabled}}disabled{{end}}">
+    <td><img class="avatar" src="{{gravatar .Email}}" alt=""> <a href="/admin/users/{{.ID}}"><strong>{{.Username}}</strong></a></td>
+    <td>{{.DisplayName}}</td>
+    <td>{{.Email}}</td>
+    <td>
+      {{if .Admin}}<span class="badge vis-public">admin</span>{{end}}
+      {{if .Bot}}<span class="badge">bot</span>{{end}}
+      {{if not .Enabled}}<span class="badge state-failed">disabled</span>{{end}}
+      {{if .OIDCSubject.Valid}}<span class="badge">SSO</span>{{end}}
+    </td>
+    <td>{{if .LastLoginAt.Valid}}<span title="{{time (nulltime .LastLoginAt)}}">{{ago (nulltime .LastLoginAt)}}</span>{{else}}<span class="muted">never</span>{{end}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+<p class="muted small">Last login covers web logins only; docker logins with passwords or tokens aren't tracked here (see token "last used").</p>
+
+<section class="card narrowish">
+  <h2>Create user</h2>
+  <form method="post" action="/admin/users" class="stack">
+    <label>Username <input name="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"></label>
+    <label>Email <input type="email" name="email"></label>
+    <label>Display name <input name="display_name"></label>
+    <label>Password <input type="password" name="password" autocomplete="new-password"> <small class="muted">Leave blank for SSO-only or token-only accounts.</small></label>
+    <div class="checks">
+      <span class="check"><input type="checkbox" name="admin" value="1" id="nadmin"> <label for="nadmin">Admin</label></span>
+      <span class="check"><input type="checkbox" name="bot" value="1" id="nbot"> <label for="nbot">Bot (no web login)</label></span>
+    </div>
+    <div><button class="primary">Create user</button></div>
+  </form>
+</section>
+{{end}}

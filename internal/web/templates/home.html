@@ -1,0 +1,92 @@
+{{define "content"}}
+<div class="pagehead">
+  <h1>Explore</h1>
+  <form method="get" action="/" class="search">
+    <input type="search" name="q" value="{{.D.Query}}" placeholder="Search repositories…">
+    <button>Search</button>
+  </form>
+</div>
+
+{{if not .User}}
+<p class="hint">You're browsing public images only. <a href="/login">Log in</a> to see everything you have access to.</p>
+{{end}}
+
+{{if .D.Query}}
+<section>
+  <h2>Repositories matching “{{.D.Query}}”</h2>
+  {{template "repoList" .D}}
+</section>
+{{end}}
+
+{{if .D.Mine}}
+<section>
+  <h2>Your namespaces</h2>
+  <div class="cards">
+  {{range .D.Mine}}
+    <a class="nscard" href="/n/{{.Slug}}">
+      <span class="nsname">{{.DisplayName}}</span>
+      {{template "vis" .Visibility}}
+      <span class="muted">{{.RepoCount}} repositories · {{.TeamName}}</span>
+    </a>
+  {{end}}
+  </div>
+</section>
+{{end}}
+
+{{if not .D.Query}}
+<section>
+  <h2>Recently updated</h2>
+  {{template "repoList" .D}}
+</section>
+{{end}}
+
+<section>
+  <div class="sectionhead">
+    <h2>Namespaces</h2>
+    {{if .User}}<a class="button small" href="/namespaces/new">New namespace</a>{{end}}
+  </div>
+  {{if .D.Namespaces}}
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Namespace</th><th>Visibility</th><th>Team</th><th class="num">Repos</th><th>Description</th></tr></thead>
+    <tbody>
+    {{range .D.Namespaces}}
+    <tr>
+      <td><a href="/n/{{.Slug}}"><strong>{{.DisplayName}}</strong></a></td>
+      <td>{{template "vis" .Visibility}}</td>
+      <td>{{.TeamName}}</td>
+      <td class="num">{{.RepoCount}}</td>
+      <td class="muted">{{.Description}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else}}
+  <p class="muted">No namespaces visible.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{define "repoList"}}
+{{if .Repos}}
+<div class="scroll">
+<table>
+  <thead><tr><th>Repository</th><th>Namespace</th><th class="num">Tags</th><th>Updated</th></tr></thead>
+  <tbody>
+  {{$by := .ByID}}
+  {{range .Repos}}
+  <tr>
+    <td><a class="mono" href="/r/{{.Name}}">{{.Name}}</a>{{with .Description}} <span class="muted">— {{.}}</span>{{end}}</td>
+    <td>{{with index $by .NamespaceID}}<a href="/n/{{.Slug}}">{{.DisplayName}}</a> {{template "vis" .Visibility}}{{end}}</td>
+    <td class="num">{{.TagCount}}</td>
+    <td title="{{time .UpdatedAt}}">{{ago .UpdatedAt}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p class="muted">No repositories.</p>
+{{end}}
+{{end}}

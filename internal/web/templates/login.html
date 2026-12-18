@@ -1,0 +1,16 @@
+{{define "content"}}
+<div class="narrow card">
+  <h1>Log in</h1>
+  {{with .D.Error}}<div class="error">{{.}}</div>{{end}}
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="next" value="{{.D.Next}}">
+    <label>Username <input name="username" value="{{.D.Username}}" autocomplete="username" required autofocus></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="primary">Log in</button>
+  </form>
+  {{if .Cfg.OIDCEnabled}}
+  <div class="or"><span>or</span></div>
+  <a class="button block" href="/auth/oidc?next={{.D.Next}}">Log in with {{.Cfg.OIDCName}}</a>
+  {{end}}
+</div>
+{{end}}

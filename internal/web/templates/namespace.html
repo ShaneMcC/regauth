@@ -1,0 +1,94 @@
+{{define "content"}}
+{{$ns := .D.NS}}
+<nav class="crumbs"><a href="/">Explore</a> / <span>{{$ns.DisplayName}}</span></nav>
+<div class="pagehead">
+  <h1>{{$ns.DisplayName}} {{template "vis" $ns.Visibility}}</h1>
+  <div class="meta">
+    Team: {{if .User}}<a href="/teams/{{$ns.TeamID}}">{{$ns.TeamName}}</a>{{else}}{{$ns.TeamName}}{{end}}
+    {{with .D.Access.Role}} · your role: <strong>{{.}}</strong>{{end}}
+    {{if .D.Access.Push}} · you can push{{end}}
+  </div>
+</div>
+{{with $ns.Description}}<p class="lead">{{.}}</p>{{end}}
+
+<section>
+  <h2>Repositories</h2>
+  {{if .D.Repos}}
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Repository</th><th class="num">Tags</th><th>Updated</th><th>Description</th></tr></thead>
+    <tbody>
+    {{range .D.Repos}}
+    <tr>
+      <td><a class="mono" href="/r/{{.Name}}">{{.ShortName}}</a></td>
+      <td class="num">{{.TagCount}}</td>
+      <td title="{{time .UpdatedAt}}">{{ago .UpdatedAt}}</td>
+      <td class="muted">{{.Description}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else}}
+  <p class="muted">No repositories yet. Push one with <code>docker push {{.Cfg.RegistryHost}}/{{if not $ns.Global}}{{$ns.Name}}/{{end}}image:tag</code>.</p>
+  {{end}}
+</section>
+
+{{if not $ns.Global}}
+<section>
+  <h2>Recent activity</h2>
+  {{template "events" .D.Events}}
+</section>
+{{end}}
+
+{{if .D.Access.Manage}}
+<section>
+  <div class="sectionhead">
+    <h2>Webhooks</h2>
+    <a class="button small" href="/n/{{$ns.Slug}}/webhooks">Manage webhooks</a>
+  </div>
+  {{if .D.Webhooks}}
+  <table>
+    <thead><tr><th>Name</th><th>URL</th><th>Last delivery</th></tr></thead>
+    <tbody>
+    {{range .D.Webhooks}}
+    <tr class="{{if not .Enabled}}disabled{{end}}">
+      <td><a href="/webhooks/{{.ID}}">{{.Name}}</a>{{if not .Enabled}} <span class="badge">disabled</span>{{end}}</td>
+      <td class="mono trunc">{{.Method}} {{.URL}}</td>
+      <td>{{if .LastState.Valid}}{{template "state" .LastState.String}} {{if .LastStatus.Valid}}{{.LastStatus.Int64}}{{end}} <span class="muted">{{ago (nulltime .LastAt)}}</span>{{else}}<span class="muted">never</span>{{end}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">No webhooks.</p>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>Settings</h2>
+  <form method="post" action="/n/{{$ns.Slug}}/settings" class="stack">
+    <label>Visibility
+      <select name="visibility">
+        <option value="private" {{if eq $ns.Visibility "private"}}selected{{end}}>Private — team members only</option>
+        <option value="protected" {{if eq $ns.Visibility "protected"}}selected{{end}}>Logged-in users can pull</option>
+        <option value="public" {{if eq $ns.Visibility "public"}}selected{{end}}>Public — anyone can pull</option>
+      </select>
+    </label>
+    <label>Owning team
+      <select name="team_id">
+        {{range .D.Teams}}<option value="{{.ID}}" {{if eq .ID $ns.TeamID}}selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+    </label>
+    <label>Description <textarea name="description" rows="2">{{$ns.Description}}</textarea></label>
+    <div><button class="primary">Save settings</button></div>
+  </form>
+  {{if and .User.Admin (not $ns.Global)}}
+  <form method="post" action="/n/{{$ns.Slug}}/delete" class="dangerzone">
+    <button class="danger" data-confirm="Delete namespace {{$ns.Name}}? Its webhooks and delivery history will be removed.">Delete namespace</button>
+    <span class="muted">Only possible once it has no repositories.</span>
+  </form>
+  {{end}}
+</section>
+{{end}}
+{{end}}

@@ -1,0 +1,48 @@
+{{define "content"}}
+{{$u := .D.U}}
+<nav class="crumbs"><a href="/admin/users">Users</a> / <span>{{$u.Username}}</span></nav>
+<div class="pagehead">
+  <h1><img class="avatar big" src="{{gravatar $u.Email}}" alt=""> {{$u.Username}}</h1>
+  <div class="meta">created {{ago $u.CreatedAt}}{{if $u.LastLoginAt.Valid}} · last web login {{ago (nulltime $u.LastLoginAt)}}{{end}}</div>
+</div>
+{{with .D.Error}}<div class="error">{{.}}</div>{{end}}
+{{template "newToken" (dict "Token" .D.NewToken "Host" .Cfg.RegistryHost "Username" $u.Username)}}
+
+<div class="split2">
+<section class="card">
+  <h2>Account</h2>
+  <form method="post" action="/admin/users/{{$u.ID}}" class="stack">
+    <label>Email <input type="email" name="email" value="{{$u.Email}}"></label>
+    <label>Display name <input name="display_name" value="{{$u.DisplayName}}"></label>
+    <div class="checks">
+      {{if eq $u.ID $.User.ID}}
+        <input type="hidden" name="admin" value="1"><input type="hidden" name="enabled" value="1">
+        <span class="muted small">You can't remove your own admin rights or disable yourself.</span>
+      {{else}}
+        <span class="check"><input type="checkbox" name="admin" value="1" id="uadmin" {{if $u.Admin}}checked{{end}}> <label for="uadmin">Admin</label></span>
+        <span class="check"><input type="checkbox" name="enabled" value="1" id="uenabled" {{if $u.Enabled}}checked{{end}}> <label for="uenabled">Enabled</label></span>
+      {{end}}
+      <span class="check"><input type="checkbox" name="bot" value="1" id="ubot" {{if $u.Bot}}checked{{end}}> <label for="ubot">Bot (no web login)</label></span>
+      {{if $u.OIDCSubject.Valid}}<span class="check"><input type="checkbox" name="unlink_oidc" value="1" id="uoidc"> <label for="uoidc">Unlink SSO ({{$u.OIDCSubject.String}})</label></span>{{end}}
+    </div>
+    <label>New password <input type="password" name="password" autocomplete="new-password" placeholder="leave blank to keep"></label>
+    <div><button class="primary">Save</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Teams</h2>
+  {{range .D.Teams}}<a class="chip" href="/teams/{{.ID}}">{{.Name}}</a>{{else}}<p class="muted">Not in any teams.</p>{{end}}
+  {{if ne $u.ID $.User.ID}}
+  <form method="post" action="/admin/users/{{$u.ID}}/delete" class="dangerzone">
+    <button class="danger" data-confirm="Delete user {{$u.Username}}? Their tokens stop working immediately.">Delete user</button>
+  </form>
+  {{end}}
+</section>
+</div>
+
+<section>
+  <h2>Application tokens</h2>
+  {{template "tokens" (dict "Tokens" .D.Tokens "UserID" $u.ID)}}
+</section>
+{{end}}

@@ -1,0 +1,61 @@
+{{define "content"}}
+{{$s := .D.Stats}}
+<div class="pagehead">
+  <h1>Admin</h1>
+  <form method="post" action="/admin/sync" class="inline"><button class="primary">Sync catalog now</button></form>
+</div>
+
+{{if not .D.NotifySecret}}
+<div class="warn">Registry notifications are unauthenticated: anyone who can reach <code>/v2/webhooks/events</code> can fake push events and trigger webhooks. Set <code>REGAUTH_NOTIFY_SECRET</code> and the matching header on the registry's notification endpoint.</div>
+{{end}}
+{{with .D.SyncErr}}<div class="error">Last catalog sync failed: {{.}}</div>{{end}}
+{{if gt $s.FailedDeliveries24h 0}}<div class="warn">{{$s.FailedDeliveries24h}} webhook deliveries failed in the last 24 hours. <a href="/deliveries?state=failed">Review them</a>.</div>{{end}}
+
+<div class="stats">
+  <a class="stat" href="/admin/users"><span class="n">{{$s.Users}}</span><span class="l">users</span></a>
+  <a class="stat" href="/teams"><span class="n">{{$s.Teams}}</span><span class="l">teams</span></a>
+  <a class="stat" href="/"><span class="n">{{$s.Namespaces}}</span><span class="l">namespaces</span></a>
+  <div class="stat"><span class="n">{{$s.Repositories}}</span><span class="l">repositories</span></div>
+  <div class="stat"><span class="n">{{$s.Tags}}</span><span class="l">tags</span></div>
+  <a class="stat" href="/deliveries?state=pending"><span class="n">{{$s.PendingDeliveries}}</span><span class="l">pending deliveries</span></a>
+  <a class="stat" href="/deliveries?state=failed"><span class="n">{{$s.FailedDeliveries24h}}</span><span class="l">failed (24h)</span></a>
+</div>
+
+<div class="split2">
+<section class="card">
+  <h2>Status</h2>
+  <dl class="kv">
+    <dt>Last registry event</dt><dd>{{if $s.LastEvent.Valid}}{{time (nulltime $s.LastEvent)}} <span class="muted">{{ago (nulltime $s.LastEvent)}}</span>{{else}}<span class="muted">none yet</span>{{end}}</dd>
+    <dt>Last catalog sync</dt><dd>{{if .D.LastSync.IsZero}}<span class="muted">not yet run</span>{{else}}{{time .D.LastSync}} <span class="muted">{{ago .D.LastSync}}</span>{{end}}</dd>
+  </dl>
+</section>
+<section class="card">
+  <h2>Configuration</h2>
+  <dl class="kv">
+    <dt>Registry API</dt><dd class="mono">{{.D.Cfg.RegistryURL}}</dd>
+    <dt>Token service</dt><dd class="mono">{{.D.Cfg.Service}}</dd>
+    <dt>Token issuer</dt><dd class="mono">{{.D.Cfg.Issuer}}</dd>
+    <dt>Token lifetime</dt><dd>{{.D.Cfg.TokenTTL}}</dd>
+    <dt>Sync interval</dt><dd>{{.D.Cfg.SyncInterval}}</dd>
+    <dt>Notifications</dt><dd>{{if .D.NotifySecret}}authenticated{{else}}<span class="errtext">unauthenticated</span>{{end}}</dd>
+    <dt>OIDC</dt><dd>{{if .Cfg.OIDCEnabled}}enabled ({{.D.Cfg.OIDC.Issuer}}){{else}}disabled{{end}}</dd>
+  </dl>
+</section>
+</div>
+
+<section>
+  <h2>Audit log</h2>
+  {{if .D.Audit}}
+  <div class="scroll">
+  <table class="compact">
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+    <tbody>
+    {{range .D.Audit}}
+    <tr><td title="{{time .At}}">{{ago .At}}</td><td>{{.Actor}}</td><td class="mono">{{.Action}}</td><td>{{.Target}}</td><td class="muted">{{.Details}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else}}<p class="muted">Nothing yet.</p>{{end}}
+</section>
+{{end}}

@@ -1,0 +1,87 @@
+{{define "content"}}
+{{$t := .D.Team}}
+<nav class="crumbs"><a href="/teams">Teams</a> / <span>{{$t.Name}}</span></nav>
+<div class="pagehead"><h1>{{$t.Name}}</h1></div>
+{{with $t.Description}}<p class="lead">{{.}}</p>{{end}}
+
+<div class="split2">
+<section>
+  <h2>Members</h2>
+  <table>
+    <thead><tr><th>User</th><th>Role</th></tr></thead>
+    <tbody>
+    {{range .D.Members}}
+    <tr class="{{if not .User.Enabled}}disabled{{end}}">
+      <td><img class="avatar" src="{{gravatar .User.Email}}" alt=""> {{.User.Username}}{{if .User.Bot}} <span class="badge">bot</span>{{end}}{{if not .User.Enabled}} <span class="badge">disabled</span>{{end}}</td>
+      <td>
+        {{if $.D.CanManage}}
+        <form method="post" action="/teams/{{$t.ID}}/members" class="row">
+          <input type="hidden" name="username" value="{{.User.Username}}">
+          <select name="role">
+            <option value="viewer" {{if eq .Role "viewer"}}selected{{end}}>viewer</option>
+            <option value="contributor" {{if eq .Role "contributor"}}selected{{end}}>contributor</option>
+            <option value="owner" {{if eq .Role "owner"}}selected{{end}}>owner</option>
+            <option value="remove">remove from team</option>
+          </select>
+          <button class="small">Update</button>
+        </form>
+        {{else}}{{.Role}}{{end}}
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="2" class="muted">No members.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  <p class="muted small">Viewers can pull; contributors can pull and push; owners can also delete images and manage namespaces, webhooks and the team.</p>
+
+  {{if .D.CanManage}}
+  <h3>Add member</h3>
+  <form method="post" action="/teams/{{$t.ID}}/members" class="row">
+    <input name="username" list="userlist" placeholder="username" required>
+    <datalist id="userlist">{{range .D.Users}}<option value="{{.Username}}">{{end}}</datalist>
+    <select name="role">
+      <option value="viewer">viewer</option>
+      <option value="contributor" selected>contributor</option>
+      <option value="owner">owner</option>
+    </select>
+    <button>Add</button>
+  </form>
+  {{end}}
+</section>
+
+<section>
+  <h2>Namespaces</h2>
+  {{if .D.Namespaces}}
+  <table>
+    <thead><tr><th>Namespace</th><th>Visibility</th><th class="num">Repos</th></tr></thead>
+    <tbody>
+    {{range .D.Namespaces}}
+    <tr><td><a href="/n/{{.Slug}}">{{.DisplayName}}</a></td><td>{{template "vis" .Visibility}}</td><td class="num">{{.RepoCount}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">This team owns no namespaces.</p>
+  {{end}}
+  {{if .D.CanManage}}<p><a class="button small" href="/namespaces/new">New namespace</a></p>{{end}}
+</section>
+</div>
+
+{{if .D.CanManage}}
+<section class="card narrowish">
+  <h2>Team details</h2>
+  <form method="post" action="/teams/{{$t.ID}}" class="stack">
+    <label>Name <input name="name" value="{{$t.Name}}" required></label>
+    <label>Description <input name="description" value="{{$t.Description}}"></label>
+    <div><button class="primary">Save</button></div>
+  </form>
+  {{if .User.Admin}}
+  <form method="post" action="/teams/{{$t.ID}}/delete" class="dangerzone">
+    <button class="danger" data-confirm="Delete team {{$t.Name}}?">Delete team</button>
+    <span class="muted">Only possible once it owns no namespaces.</span>
+  </form>
+  {{end}}
+</section>
+{{end}}
+{{end}}

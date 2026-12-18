@@ -1,0 +1,21 @@
+{{define "content"}}
+{{with .D.NS}}
+<nav class="crumbs"><a href="/">Explore</a> / <a href="/n/{{.Slug}}">{{.DisplayName}}</a> / <a href="/n/{{.Slug}}/webhooks">Webhooks</a> / <span>Deliveries</span></nav>
+{{end}}
+<div class="pagehead"><h1>{{.Title}}</h1></div>
+<div class="filterbar">
+  {{template "stateFilter" (dict "State" .D.Filter.State "Webhook" .D.Filter.WebhookID)}}
+  {{with .D.Webhooks}}
+  <form method="get" class="row">
+    {{with $.D.Filter.State}}<input type="hidden" name="state" value="{{.}}">{{end}}
+    <select name="webhook">
+      <option value="">All webhooks</option>
+      {{range .}}<option value="{{.ID}}" {{if eq .ID $.D.Filter.WebhookID}}selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    <button class="small">Filter</button>
+  </form>
+  {{end}}
+</div>
+{{template "deliveryTable" .D.Deliveries}}
+{{with .D.NextPage}}<p class="pager"><a href="{{.}}">Older →</a></p>{{end}}
+{{end}}

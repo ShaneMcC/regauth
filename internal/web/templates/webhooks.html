@@ -1,0 +1,38 @@
+{{define "content"}}
+{{$ns := .D.NS}}
+<nav class="crumbs"><a href="/">Explore</a> / <a href="/n/{{$ns.Slug}}">{{$ns.DisplayName}}</a> / <span>Webhooks</span></nav>
+<div class="pagehead">
+  <h1>Webhooks</h1>
+  <a class="button primary" href="/n/{{$ns.Slug}}/webhooks/new">New webhook</a>
+</div>
+<p class="muted">Webhooks fire on every manifest push and delete in <strong>{{$ns.DisplayName}}</strong>. The body is the registry's event JSON, exactly as Portus sent it.</p>
+
+{{if .D.Webhooks}}
+<div class="scroll">
+<table>
+  <thead><tr><th>Name</th><th>Method</th><th>URL</th><th>Status</th><th>Last delivery</th></tr></thead>
+  <tbody>
+  {{range .D.Webhooks}}
+  <tr class="{{if not .Enabled}}disabled{{end}}">
+    <td><a href="/webhooks/{{.ID}}"><strong>{{.Name}}</strong></a></td>
+    <td class="mono">{{.Method}}</td>
+    <td class="mono trunc" title="{{.URL}}">{{.URL}}</td>
+    <td>{{if .Enabled}}<span class="badge state-success">enabled</span>{{else}}<span class="badge">disabled</span>{{end}}{{if .TaggedOnly}} <span class="badge">tagged only</span>{{end}}</td>
+    <td>{{if .LastState.Valid}}{{template "state" .LastState.String}} {{if .LastStatus.Valid}}{{.LastStatus.Int64}}{{end}} <span class="muted" title="{{time (nulltime .LastAt)}}">{{ago (nulltime .LastAt)}}</span>{{else}}<span class="muted">never</span>{{end}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p class="muted">No webhooks yet.</p>
+{{end}}
+
+<section>
+  <div class="sectionhead">
+    <h2>Recent deliveries</h2>
+    <a href="/n/{{$ns.Slug}}/deliveries">All deliveries →</a>
+  </div>
+  {{template "deliveryTable" .D.Deliveries}}
+</section>
+{{end}}

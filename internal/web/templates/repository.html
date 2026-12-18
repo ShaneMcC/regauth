@@ -1,0 +1,109 @@
+{{define "content"}}
+{{$repo := .D.Repo}}{{$ns := .D.NS}}
+{{$tag := "latest"}}{{with .D.Tags}}{{$tag = (index . 0).Name}}{{range .}}{{if eq .Name "latest"}}{{$tag = "latest"}}{{end}}{{end}}{{end}}{{with .D.Selected}}{{$tag = .}}{{end}}
+<nav class="crumbs"><a href="/">Explore</a> / <a href="/n/{{$ns.Slug}}">{{$ns.DisplayName}}</a> / <span>{{$repo.ShortName}}</span></nav>
+<div class="pagehead">
+  <h1 class="mono">{{$repo.Name}}</h1>
+  <div class="meta">{{template "vis" $ns.Visibility}} · {{$repo.TagCount}} tags · updated {{ago $repo.UpdatedAt}}</div>
+</div>
+
+<div class="copybox big"><code id="pullcmd">docker pull {{.Cfg.RegistryHost}}/{{$repo.Name}}:{{$tag}}</code><button type="button" data-copy="#pullcmd">Copy</button></div>
+
+{{if .D.Access.Push}}
+<details class="desc"{{if not $repo.Description}} open{{end}}>
+  <summary>{{with $repo.Description}}{{.}}{{else}}<span class="muted">Add a description</span>{{end}}</summary>
+  <form method="post" action="/repo/description" class="row">
+    <input type="hidden" name="repo" value="{{$repo.Name}}">
+    <input name="description" value="{{$repo.Description}}" placeholder="What is this image?">
+    <button>Save</button>
+  </form>
+</details>
+{{else}}{{with $repo.Description}}<p class="lead">{{.}}</p>{{end}}{{end}}
+
+<div class="split">
+<section>
+  <h2>Tags</h2>
+  {{if .D.Tags}}
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Tag</th><th>Digest</th><th class="num">Manifest</th><th>Pushed by</th><th>Pushed</th>{{if .D.Access.Delete}}<th></th>{{end}}</tr></thead>
+    <tbody>
+    {{range .D.Tags}}
+    <tr class="{{if eq_s .Name $.D.Selected}}selected{{end}}">
+      <td><a class="mono" href="?tag={{.Name}}"><strong>{{.Name}}</strong></a></td>
+      <td class="mono" title="{{.Digest}}">{{short .Digest}}</td>
+      <td class="num">{{bytes .Size}}</td>
+      <td>{{with .PushedBy}}{{.}}{{else}}<span class="muted">—</span>{{end}}</td>
+      <td title="{{time .PushedAt}}">{{ago .PushedAt}}</td>
+      {{if $.D.Access.Delete}}
+      <td class="right">
+        <form method="post" action="/repo/delete-tag" class="inline">
+          <input type="hidden" name="repo" value="{{$repo.Name}}">
+          <input type="hidden" name="tag" value="{{.Name}}">
+          <button class="danger small" data-confirm="Delete {{$repo.Name}}@{{short .Digest}}? The registry deletes by digest, so this removes these tags: {{join (index $.D.Shared .Digest) ", "}}">Delete</button>
+        </form>
+      </td>
+      {{end}}
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else}}
+  <p class="muted">No tags.</p>
+  {{end}}
+</section>
+
+{{with .D.Selected}}
+<section class="card detail">
+  <h2>{{.}}</h2>
+  {{with $.D.InspectError}}<div class="error">Couldn't inspect this tag: {{.}}</div>{{end}}
+  {{with $.D.Image}}
+    <dl class="kv">
+      <dt>Digest</dt><dd class="mono break">{{.Digest}}</dd>
+      <dt>Media type</dt><dd class="mono">{{.MediaType}}</dd>
+    </dl>
+    {{if .Platforms}}
+      <h3>Platforms</h3>
+      {{range .Platforms}}
+        <div class="platform">
+          <div><strong>{{with .Platform}}{{.}}{{else}}unknown{{end}}</strong> <span class="mono muted" title="{{.Digest}}">{{short .Digest}}</span></div>
+          <div class="muted">{{bytes .Size}}{{if .Layers}} · {{.Layers}} layers{{end}}{{if not .Created.IsZero}} · built {{ago .Created}}{{end}}</div>
+        </div>
+      {{end}}
+      {{with index .Platforms 0}}{{template "imageConfig" .}}{{end}}
+    {{else}}
+      {{template "imageConfig" .}}
+    {{end}}
+  {{end}}
+</section>
+{{end}}
+</div>
+
+<section>
+  <h2>Recent events</h2>
+  {{template "events" .D.Events}}
+</section>
+{{end}}
+
+{{define "imageConfig"}}
+<dl class="kv">
+  {{with .Platform}}<dt>Platform</dt><dd>{{.}}</dd>{{end}}
+  {{if .Size}}<dt>Size</dt><dd>{{bytes .Size}} compressed{{if .Layers}}, {{.Layers}} layers{{end}}</dd>{{end}}
+  {{if not .Created.IsZero}}<dt>Built</dt><dd>{{time .Created}} ({{ago .Created}})</dd>{{end}}
+  {{with .Config}}
+    {{with .Entrypoint}}<dt>Entrypoint</dt><dd class="mono">{{join . " "}}</dd>{{end}}
+    {{with .Cmd}}<dt>Cmd</dt><dd class="mono">{{join . " "}}</dd>{{end}}
+    {{with .WorkingDir}}<dt>Workdir</dt><dd class="mono">{{.}}</dd>{{end}}
+    {{with .User}}<dt>User</dt><dd class="mono">{{.}}</dd>{{end}}
+    {{with .ExposedPorts}}<dt>Ports</dt><dd class="mono">{{join . ", "}}</dd>{{end}}
+    {{with .Env}}<dt>Env</dt><dd><pre class="small">{{join . "\n"}}</pre></dd>{{end}}
+  {{end}}
+</dl>
+{{with .Labels}}
+<h3>Labels</h3>
+<table class="compact">
+  {{range $k, $v := .}}<tr><td class="mono">{{$k}}</td><td class="mono break">{{$v}}</td></tr>{{end}}
+</table>
+{{end}}
+{{end}}
