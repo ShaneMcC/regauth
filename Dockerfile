@@ -26,12 +26,16 @@ RUN go build -trimpath modernc.org/sqlite github.com/go-sql-driver/mysql golang.
 COPY . .
 RUN VERSION="$(git describe --tags --always 2>/dev/null || echo dev) ($(date -u +%Y-%m-%d))" && \
     go build -trimpath -ldflags "-s -w -X 'main.version=${VERSION}'" -o /out/regauth ./cmd/regauth
+# Licences of everything compiled into the binary. gocredits runs here, so it
+# is built for the build platform rather than the target.
+RUN mkdir /out/notices && GOOS= GOARCH= go tool gocredits . > /out/notices/CREDITS
 
 FROM alpine:3.25 AS app
 RUN apk add --no-cache ca-certificates tzdata \
     && adduser -D -H -u 10001 regauth \
     && mkdir /data && chown regauth:regauth /data
 COPY --from=build /out/regauth /usr/local/bin/regauth
+COPY --from=build /out/notices /notices
 
 USER regauth
 ENV REGAUTH_DATA_DIR=/data \
