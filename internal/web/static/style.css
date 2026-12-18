@@ -50,6 +50,7 @@ h2 { font-size: 1.1rem; margin: 0 0 .6rem; font-weight: 600; }
 h3 { font-size: .95rem; margin: 1rem 0 .4rem; font-weight: 600; }
 section { margin: 1.6rem 0; }
 code, pre, .mono { font-family: var(--mono); font-size: .88em; }
+h1.mono { font-size: 1.45rem; }
 code { background: var(--code-bg); padding: .08em .35em; border-radius: 4px; }
 pre {
   background: var(--code-bg); padding: .75rem .9rem; border-radius: var(--radius);
@@ -191,7 +192,7 @@ td .row select { padding: .2rem .4rem; }
 /* Key/value */
 dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 .8rem; }
 dl.kv dt { color: var(--muted); font-size: .88rem; }
-dl.kv dd { margin: 0; min-width: 0; }
+dl.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 dl.kv dd pre { margin: 0; }
 
 /* Namespace cards */
