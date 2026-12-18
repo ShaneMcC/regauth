@@ -83,8 +83,10 @@
       </select>
     </label>
     <label>Description <textarea name="description" rows="2">{{$ns.Description}}</textarea></label>
-    <label class="check"><input type="checkbox" name="unlisted" value="1" {{if $ns.Unlisted}}checked{{end}}> Unlisted
-      <span class="muted">Hide it (and its repositories) from browsing and search for anyone outside the team. Who can pull is still set by visibility above.</span></label>
+    <div class="checks">
+      <span class="check"><input type="checkbox" name="unlisted" value="1" id="unlisted" {{if $ns.Unlisted}}checked{{end}}> <label for="unlisted">Unlisted</label></span>
+      <small class="muted">Hides it (and its repositories) from browsing and search for anyone outside the team. Who can pull is still set by visibility above.</small>
+    </div>
     <div><button class="primary">Save settings</button></div>
   </form>
   {{if and .User.Admin (not $ns.Global)}}
