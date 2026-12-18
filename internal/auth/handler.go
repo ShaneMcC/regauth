@@ -25,6 +25,9 @@ type TokenHandler struct {
 	Store  *store.Store
 	// TrustedProxies may set X-Forwarded-For.
 	TrustedProxies []netip.Prefix
+	// WritesBlocked, if set and returning true, limits repository access to
+	// pull (used while the registry looks faulty).
+	WritesBlocked func() (bool, string)
 }
 
 func (h *TokenHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -169,7 +172,15 @@ func (h *TokenHandler) Authorize(ctx context.Context, user *store.User, requeste
 			if err != nil {
 				return nil, err
 			}
+			blocked, why := false, ""
+			if h.WritesBlocked != nil {
+				blocked, why = h.WritesBlocked()
+			}
 			for _, act := range req.Actions {
+				if act != "pull" && blocked {
+					slog.Warn("token: refusing write access while registry is faulty", "repository", req.Name, "action", act, "reason", why)
+					continue
+				}
 				if (act == "pull" && a.Pull) || (act == "push" && a.Push) ||
 					(act == "delete" && a.Delete) || (act == "*" && a.Delete) {
 					granted = append(granted, act)

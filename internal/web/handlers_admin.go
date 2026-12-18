@@ -318,10 +318,11 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lastSync, syncErr := s.Syncer.Status()
+	health := s.registryHealth()
 	audit, _ := s.Store.ListAudit(r.Context(), 50)
 	s.render(w, r, "admin", "Admin", map[string]any{
 		"Stats": stats, "LastSync": lastSync, "SyncErr": syncErr, "Audit": audit,
-		"Clients": s.Auth.Limiter.List(), "Limits": s.Cfg.Limits,
+		"Clients": s.Auth.Limiter.List(), "Limits": s.Cfg.Limits, "Health": health,
 		"NotifySecret": s.Cfg.NotifySecret != "", "Cfg": s.Cfg,
 	})
 }
@@ -339,7 +340,11 @@ func (s *Server) handleUnlock(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSyncNow(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
-	res, err := s.Syncer.Sync(ctx)
+	force := r.FormValue("force") == "1"
+	if force {
+		s.Store.Audit(r.Context(), currentUser(r).Username, "registry.accept", "", s.registryHealth().Reason)
+	}
+	res, err := s.Syncer.Sync(ctx, force)
 	if err != nil {
 		s.redirect(w, r, "/admin", "Sync failed: "+err.Error())
 		return

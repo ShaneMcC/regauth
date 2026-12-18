@@ -370,7 +370,7 @@ func (s *Server) handleNamespaceCreate(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
-		_, _ = s.Syncer.Sync(ctx)
+		_, _ = s.Syncer.Sync(ctx, false)
 	}()
 	s.redirect(w, r, "/n/"+ns.Slug(), "Namespace created.")
 }

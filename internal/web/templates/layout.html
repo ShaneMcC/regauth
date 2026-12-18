@@ -45,6 +45,7 @@
   {{template "content" .}}
 </main>
 {{if and .User .User.Admin}}<footer class="wrap footer">regauth {{.Version}} · registry {{.Cfg.RegistryHost}}</footer>{{end}}
+{{if .Healthy}}{{statusOK}}{{end}}
 </body>
 </html>
 

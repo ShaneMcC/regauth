@@ -24,6 +24,7 @@ import (
 type fixture struct {
 	srv     *httptest.Server
 	st      *store.Store
+	health  *registry.Health
 	hookID  int64
 	delID   int64
 	teamID  int64
@@ -50,18 +51,20 @@ func newFixture(t *testing.T) *fixture {
 	pol := &auth.Policy{Store: st}
 	disp := &hooks.Dispatcher{Store: st}
 	reg := registry.New("http://127.0.0.1:1", iss)
+	health := registry.NewHealth()
+	health.Set(registry.HealthOK, "")
 	reg.HTTP.Timeout = 500 * time.Millisecond
 	s := &Server{
 		Cfg: cfg, Store: st, Auth: authn, Policy: pol,
 		Tokens:     &auth.TokenHandler{Auth: authn, Policy: pol, Issuer: iss, Store: st},
 		Events:     &hooks.Processor{Store: st, Dispatcher: disp},
-		Dispatcher: disp, Registry: reg, Syncer: &registry.Syncer{Store: st, Client: reg}, Version: "test",
+		Dispatcher: disp, Registry: reg, Syncer: &registry.Syncer{Store: st, Client: reg, Health: health}, Version: "test",
 	}
 	if err := s.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
 
-	f := &fixture{st: st}
+	f := &fixture{st: st, health: health}
 	hash, _ := auth.HashPassword("password123")
 	admin := &store.User{Username: "Admin", Email: "admin@example.com", PasswordHash: hash, Admin: true, Enabled: true}
 	user := &store.User{Username: "alice", Email: "alice@example.com", PasswordHash: hash, Enabled: true}

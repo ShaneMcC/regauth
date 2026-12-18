@@ -91,7 +91,7 @@ func (s *Server) Handler() http.Handler {
 	})
 
 	// UI.
-	mux.HandleFunc("GET /{$}", s.handleHome)
+	mux.HandleFunc("GET /{$}", s.requireRegistry(s.handleHome))
 	mux.HandleFunc("GET /search.json", s.handleSearchIndex)
 	mux.HandleFunc("GET /login", s.handleLoginForm)
 	mux.HandleFunc("POST /login", s.handleLogin)
@@ -101,7 +101,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /auth/oidc/callback", s.handleOIDCCallback)
 	mux.HandleFunc("POST /auth/oidc/unlink", s.requireUser(s.handleOIDCUnlink))
 
-	mux.HandleFunc("GET /n/{ns}", s.handleNamespace)
+	mux.HandleFunc("GET /n/{ns}", s.requireRegistry(s.handleNamespace))
 	mux.HandleFunc("POST /n/{ns}/settings", s.requireUser(s.handleNamespaceSettings))
 	mux.HandleFunc("POST /n/{ns}/delete", s.requireAdmin(s.handleNamespaceDelete))
 	mux.HandleFunc("GET /n/{ns}/webhooks", s.requireUser(s.handleWebhooks))
@@ -111,9 +111,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /namespaces/new", s.requireUser(s.handleNamespaceForm))
 	mux.HandleFunc("POST /namespaces", s.requireUser(s.handleNamespaceCreate))
 
-	mux.HandleFunc("GET /r/{repo...}", s.handleRepository)
+	mux.HandleFunc("GET /r/{repo...}", s.requireRegistry(s.handleRepository))
 	mux.HandleFunc("POST /repo/description", s.requireUser(s.handleRepoDescription))
-	mux.HandleFunc("POST /repo/delete-tag", s.requireUser(s.handleDeleteTag))
+	mux.HandleFunc("POST /repo/delete-tag", s.requireUser(s.requireRegistry(s.handleDeleteTag)))
 	mux.HandleFunc("POST /repo/unlisted", s.requireUser(s.handleRepoUnlisted))
 
 	mux.HandleFunc("GET /webhooks/{id}", s.requireUser(s.handleWebhookForm))
@@ -264,6 +264,39 @@ func (s *Server) requireUser(h http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		h(w, r)
+	}
+}
+
+// registryHealth is the registry's current health; without a health
+// tracker it is never reported as OK.
+func (s *Server) registryHealth() registry.HealthStatus {
+	if s.Syncer == nil || s.Syncer.Health == nil {
+		return registry.HealthStatus{State: registry.HealthStarting}
+	}
+	return s.Syncer.Health.Status()
+}
+
+// requireRegistry shows an error page instead of registry content while the
+// registry is unreachable or looks faulty, rather than presenting a wrong
+// (e.g. empty) view of it.
+func (s *Server) requireRegistry(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		st := s.registryHealth()
+		if st.OK() {
+			h(w, r)
+			return
+		}
+		msg := "The registry is temporarily unavailable. Please try again shortly."
+		if st.State == registry.HealthStarting {
+			msg = "The registry is starting up. Please try again in a moment."
+		}
+		data := map[string]any{"Message": msg}
+		if u := currentUser(r); u != nil && u.Admin {
+			data["Detail"] = string(st.State) + ": " + st.Reason
+		}
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		s.render(w, r, "error", "Registry unavailable", data)
 	}
 }
 

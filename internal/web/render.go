@@ -18,6 +18,9 @@ import (
 )
 
 type pageData struct {
+	// Healthy drives the monitoring comment in the layout: the registry
+	// checks out and the database answers.
+	Healthy bool
 	Title   string
 	Theme   string // "", "light" or "dark"
 	User    *store.User
@@ -52,7 +55,10 @@ func (s *Server) parseTemplates() error {
 			return []string{k, v}
 		},
 		"jsonhl": highlightJSON,
-		"eq_s":   func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
+		// html/template strips comments from templates, so the monitoring
+		// marker has to be emitted as trusted HTML.
+		"statusOK": func() template.HTML { return "<!-- registry status: okay -->" },
+		"eq_s":     func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
 		"dict": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {
@@ -91,10 +97,11 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title stri
 		return
 	}
 	pd := pageData{
-		Title: title,
-		User:  currentUser(r),
-		Flash: s.popFlash(w, r),
-		Theme: themeFrom(r),
+		Title:   title,
+		User:    currentUser(r),
+		Flash:   s.popFlash(w, r),
+		Theme:   themeFrom(r),
+		Healthy: s.registryHealth().OK() && s.Store.DB.PingContext(r.Context()) == nil,
 		Cfg: pageCfg{
 			SiteName:     s.Cfg.SiteName,
 			RegistryHost: s.Cfg.RegistryHost,

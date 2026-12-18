@@ -9,6 +9,22 @@
 {{if not .D.NotifySecret}}
 <div class="warn">Registry notifications are unauthenticated: anyone who can reach <code>/v2/webhooks/events</code> can fake push events and trigger webhooks. Set <code>REGAUTH_NOTIFY_SECRET</code> and the matching header on the registry's notification endpoint.</div>
 {{end}}
+{{with .D.Health}}{{if not .OK}}
+<div class="error">
+  <strong>Registry {{.State}}</strong> since {{time .Since}}{{with .Reason}}: {{.}}{{end}}.
+  {{if eq .State "faulty"}}
+  Browsing shows an error page, tokens grant pull only, and syncing is refused, so nothing is pushed into
+  (or removed from) what looks like the wrong storage. Fix the registry and this clears by itself within
+  30 seconds. If the change is real (e.g. you deleted most repositories), accept it:
+  <form method="post" action="/admin/sync" class="inline">
+    <input type="hidden" name="force" value="1">
+    <button class="danger small" data-confirm="Accept the registry's current state? This sync will remove every repository it no longer reports, along with tag history.">Accept registry state and sync</button>
+  </form>
+  {{else}}
+  Browsing shows an error page until it's reachable again.
+  {{end}}
+</div>
+{{end}}{{end}}
 {{with .D.SyncErr}}<div class="error">Last catalog sync failed: {{.}}</div>{{end}}
 {{if gt $s.FailedDeliveries24h 0}}<div class="warn">{{$s.FailedDeliveries24h}} webhook deliveries failed in the last 24 hours. <a href="/deliveries?state=failed">Review them</a>.</div>{{end}}
 
@@ -27,6 +43,7 @@
   <h2>Status</h2>
   <dl class="kv">
     <dt>Last registry event</dt><dd>{{if $s.LastEvent.Valid}}{{time (nulltime $s.LastEvent)}} <span class="muted">{{ago (nulltime $s.LastEvent)}}</span>{{else}}<span class="muted">none yet</span>{{end}}</dd>
+    <dt>Registry</dt><dd>{{with .D.Health}}<span class="badge state-{{if .OK}}success{{else}}failed{{end}}">{{.State}}</span> <span class="muted">checked {{ago .CheckedAt}}</span>{{end}}</dd>
     <dt>Last catalog sync</dt><dd>{{if .D.LastSync.IsZero}}<span class="muted">not yet run</span>{{else}}{{time .D.LastSync}} <span class="muted">{{ago .D.LastSync}}</span>{{end}}</dd>
   </dl>
 </section>

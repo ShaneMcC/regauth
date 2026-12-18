@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ShaneMcC/regauth/internal/auth"
+	"github.com/ShaneMcC/regauth/internal/registry"
 	"github.com/ShaneMcC/regauth/internal/store"
 )
 
@@ -117,5 +118,32 @@ func TestHighlightJSONEscapes(t *testing.T) {
 	}
 	if got := string(highlightJSON(`<b>not json`)); got != "&lt;b&gt;not json" {
 		t.Errorf("non-JSON: %s", got)
+	}
+}
+
+func TestRegistryHealthGatesPagesAndMonitoringComment(t *testing.T) {
+	f := newFixture(t)
+	anon := f.client(t, "")
+	const marker = "<!-- registry status: okay -->"
+
+	code, body := get(t, anon, f.srv.URL+"/")
+	if code != 200 || !strings.Contains(body, marker) {
+		t.Fatalf("healthy home: %d, marker=%v", code, strings.Contains(body, marker))
+	}
+
+	f.health.Set(registry.HealthFaulty, "registry reports no repositories, but 5 are known")
+	for _, p := range []string{"/", "/n/pub", "/r/pub/web"} {
+		code, body := get(t, anon, f.srv.URL+p)
+		if code != http.StatusServiceUnavailable || strings.Contains(body, marker) || strings.Contains(body, "5 are known") {
+			t.Errorf("faulty %s: %d marker=%v leaksReason=%v", p, code, strings.Contains(body, marker), strings.Contains(body, "5 are known"))
+		}
+	}
+	// Admins see why.
+	if _, body := get(t, f.client(t, "admin"), f.srv.URL+"/"); !strings.Contains(body, "5 are known") {
+		t.Error("admin error page doesn't say why")
+	}
+	// Login still works so admins can get in.
+	if code, _ := get(t, anon, f.srv.URL+"/login"); code != 200 {
+		t.Errorf("login page while faulty: %d", code)
 	}
 }

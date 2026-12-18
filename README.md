@@ -228,3 +228,17 @@ In a container, run them as `docker compose exec regauth regauth <command>`.
   are only reclaimed when you run the registry's garbage collector.
 - Pushing requires the namespace to exist already, as in Portus. Create it
   in the UI first.
+- **Registry health.** regauth checks the registry every 30 seconds. If it
+  doesn't answer, browsing shows an error page. If it answers but looks
+  wrong, regauth treats it as *faulty*. That means an empty catalog while
+  repositories are known, most known repositories missing, or a sync that
+  would remove more than max(5, 20%) of them; usually the registry is on
+  the wrong storage. While faulty, the sync changes nothing, tokens only
+  grant pull, browsing shows an error page, and tag deletion is refused.
+  It clears by itself once the registry looks right again. If the change
+  is real, an admin can accept it from the Admin page.
+- **Monitoring.** Every page includes `<!-- registry status: okay -->` when
+  the registry is healthy and the database answers, so an external monitor
+  can watch for that string on `/`. `/healthz` checks only the database:
+  it's what Docker's healthcheck uses, and the registry container waits for
+  it.

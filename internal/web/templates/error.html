@@ -2,6 +2,7 @@
 <div class="narrow">
   <h1>{{.Title}}</h1>
   <p>{{.D.Message}}</p>
+  {{with .D.Detail}}<p class="muted">Registry {{.}}. See <a href="/admin">Admin</a>.</p>{{end}}
   <p><a href="/">← Back to explore</a></p>
 </div>
 {{end}}

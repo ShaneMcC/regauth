@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -219,5 +220,25 @@ func TestTokenEndpointLockout(t *testing.T) {
 	w := get("nobody", "guess")
 	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
 		t.Fatalf("after lockout: %d, Retry-After %q", w.Code, w.Header().Get("Retry-After"))
+	}
+}
+
+func TestWritesBlockedLimitsToPull(t *testing.T) {
+	f := newFixture(t)
+	blocked := true
+	f.h.WritesBlocked = func() (bool, string) { return blocked, "registry looks faulty" }
+	admin := f.admin
+	req := ParseScopes([]string{"repository:priv/app:pull,push,delete"})
+	got, err := f.h.Authorize(context.Background(), admin, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || strings.Join(got[0].Actions, ",") != "pull" {
+		t.Fatalf("blocked: granted %+v, want pull only", got)
+	}
+	blocked = false
+	got, _ = f.h.Authorize(context.Background(), admin, req)
+	if len(got) != 1 || len(got[0].Actions) != 3 {
+		t.Fatalf("unblocked: granted %+v", got)
 	}
 }
